@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment and secrets
+.env
+.env.*
+*.pem
+
+# Flask/SQLite local state
+instance/*.db
+instance/*.sqlite*
+
+# Editor/OS
+.vscode/
+.DS_Store
+Thumbs.db
