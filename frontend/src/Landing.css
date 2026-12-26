@@ -1,0 +1,26 @@
+.film-root{overflow-x:clip;
+.film{height:1000vh}
+.stage{background-image:linear-gradient(#fff8,#fff0 55%,#f7cdb833);position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;color:#24303a;transition:background .5s}
+.track{display:flex;height:100%;will-change:transform}
+.scene{flex:0 0 100%;box-sizing:border-box;min-width:0;display:flex;align-items:center;justify-content:center;gap:4vw;padding:60px 6vw 30px}
+.scene svg{min-width:0;width:min(46vw,540px);max-height:60vh}.copy{flex:0 1 400px;min-width:0}.copy h2{font-size:clamp(1.6rem,4vw,3rem);margin:0 0 8px}
+.w{opacity:.12;transition:opacity .3s,translate .3s;display:inline-block;translate:0 8px;margin-right:.25em}.w.on{opacity:1;translate:0 0;border:0}
+[data-at]:not(.w){opacity:0;scale:.6;transform-box:fill-box;transform-origin:center;transition:opacity .35s,scale .45s cubic-bezier(.3,1.8,.5,1)}[data-at].on:not(.w){opacity:1;scale:1}
+.far,.near{position:absolute;bottom:0;left:0;height:34%;width:300vw;pointer-events:none}
+.far{background:radial-gradient(190px 110px at 50% 100%,#8f86b526 98%,transparent) 0 100%/300px 100% repeat-x;height:42%}
+.near{background:radial-gradient(60px 50px at 50% 100%,#1c6b4a33 98%,transparent) 0 100%/190px 100% repeat-x}
+.copy h2{letter-spacing:-.02em}.copy p{color:#56606b;font-size:1.1rem}.scene svg{filter:drop-shadow(0 16px 18px #5a466922)}.skip{background:#fffc;color:#24303a;border:0}
+.bar{position:absolute;top:0;left:0;height:5px;background:#e58c9e}.top{position:absolute;top:12px;right:12px;z-index:2;display:flex;gap:8px}
+.bob{animation:bob 2.4s ease-in-out infinite}.jump{animation:bob .7s ease-in-out infinite alternate}.wave{transform-box:fill-box;transform-origin:0 100%;animation:wave .8s ease-in-out infinite alternate}
+
+.film-finale{text-align:center;padding:15vh 0 8vh}.film-finale h1{font-size:clamp(2.4rem,10vw,4.5rem)}.film-finale .row{justify-content:center}
+@media(max-width:700px){.copy{flex:none}.scene{flex-direction:column-reverse;justify-content:center;text-align:center;gap:10px}.scene svg{width:92vw;max-height:45vh}}
+@media(prefers-reduced-motion:reduce){.film{height:auto}.stage{position:static;height:auto}.track{display:block;transform:none!important}.scene{min-height:80vh}.w,[data-at]{opacity:1!important;scale:1!important;translate:0 0!important}}
+[data-at].fly{transition:opacity .4s,translate .9s,scale .5s}[data-at].fly:not(.on){translate:220px 130px}
+.flow{animation:flow 1s linear infinite}.theme{animation:theme 8s ease-in-out infinite alternate}
+.near{display:none}
+}
+@keyframes bob{50%{translate:0 -10px}}
+@keyframes wave{to{rotate:28deg}}
+@keyframes flow{to{stroke-dashoffset:-18}}
+@keyframes theme{35%{fill:#e9e4f8}70%{fill:#e0f0e8}}

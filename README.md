@@ -1,23 +1,41 @@
 # ORBIA
 
-## Run the app
-Needs Python 3.10 or newer. Open a terminal in this folder.
+React/Vite frontend with a Flask and SQLite backend.
 
-Windows:
-    python -m venv venv
-    venv\Scripts\activate
-    pip install -r requirements.txt
-    python app.py
+## Development
 
-macOS / Linux:
-    python3 -m venv venv
-    source venv/bin/activate
-    pip install -r requirements.txt
-    python app.py
+Python 3.10+ and Node.js 20+:
 
-Open http://127.0.0.1:5000. Stop with Ctrl+C.
-Use the nav bar to switch light or dark mode.
-The database (SQLite) is created automatically in the instance folder.
-If installing psycopg fails, delete that line from requirements.txt (only PostgreSQL needs it).
+```powershell
+cd "C:\Users\Dell PC\Documents\Downloads\orbia"
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+python app.py
+```
 
-The primary UI is `landing.html`, served by Flask. Account sessions and selected interests are stored by the backend; the remaining prototype data may still use browser local storage.
+In a second terminal:
+
+```powershell
+cd "C:\Users\Dell PC\Documents\Downloads\orbia\frontend"
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` requests to Flask at `127.0.0.1:5000`.
+
+## Production
+
+```powershell
+cd frontend
+npm run build
+cd ..
+python app.py
+```
+
+Open `http://127.0.0.1:5000`.
+
+The database (SQLite) is created automatically in `instance/`. Local environment variables:
+
+- `SECRET_KEY`: Flask session signing key.
+- `DATABASE_URL`: optional SQLAlchemy database URL.
