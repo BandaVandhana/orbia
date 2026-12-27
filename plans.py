@@ -6,6 +6,9 @@ import os
 from flask import abort, jsonify, redirect, render_template_string, request, session
 
 
+AREAS = ['Central Bengaluru', 'Indiranagar', 'Koramangala', 'Jayanagar', 'Basavanagudi', 'Malleshwaram', 'HSR Layout', 'Whitefield', 'Electronic City', 'Yelahanka']
+
+
 def register(app, db, current_user):
     class Plan(db.Model):
         id = db.Column(db.Integer, primary_key=True)
@@ -17,6 +20,7 @@ def register(app, db, current_user):
         size = db.Column(db.Integer, nullable=False)
         host = db.relationship("User")
         joins = db.relationship("Join", cascade="all, delete-orphan")
+        place = db.relationship("PlanArea", uselist=False, cascade="all, delete-orphan")
         messages = db.relationship("Message", cascade="all, delete-orphan")
 
     class Message(db.Model):
@@ -25,6 +29,10 @@ def register(app, db, current_user):
         user_id = db.Column(db.ForeignKey("user.id"), nullable=False)
         text = db.Column(db.String(500), nullable=False)
         user = db.relationship("User")
+
+    class PlanArea(db.Model):  # separate table, so existing databases keep working
+        plan_id = db.Column(db.ForeignKey("plan.id"), primary_key=True)
+        area = db.Column(db.String(30), nullable=False)
 
     class Join(db.Model):
         id = db.Column(db.Integer, primary_key=True)
@@ -74,7 +82,7 @@ def register(app, db, current_user):
             mine = next((j for j in plan.joins if j.user_id == user.id), None)
             status = mine.status if mine else None
             item = {
-                "id": plan.id, "title": plan.title, "t": plan.topic, "when": plan.when,
+                "id": plan.id, "area": plan.place.area if plan.place else None, "title": plan.title, "t": plan.topic, "when": plan.when,
                 "size": plan.size, "host": plan.host.name, "own": own, "status": status,
                 # The exact place is only sent to the host and approved people.
                 "where": plan.where if own or status in ("approved", "attended") else None,
@@ -142,7 +150,10 @@ def register(app, db, current_user):
         size = str(data.get("size", ""))
         if not all(text.values()) or size not in ("4", "6", "10"):
             return jsonify({"error": "Fill in every field."}), 400
-        db.session.add(Plan(host_id=user.id, title=text["title"][:80], topic=text["t"][:30],
+        area = data.get("area")
+        if area not in AREAS:
+            return jsonify({"error": "Pick an area."}), 400
+        db.session.add(Plan(place=PlanArea(area=area), host_id=user.id, title=text["title"][:80], topic=text["t"][:30],
                             when=text["when"][:60], where=text["where"][:120], size=int(size)))
         db.session.commit()
         return listing(user)

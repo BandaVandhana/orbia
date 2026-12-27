@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
+import PlanMap, { AREAS } from './PlanMap.jsx'
+
+const showWhen = (value) => (/^\d{4}-/.test(value) ? new Date(value).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : value)
 
 const COLORS = { Photography: '#d99aa8', Books: '#a99bd1', 'Board games': '#e0b182', Art: '#d9a0c0', Nature: '#8fbc9f', Food: '#d8c27e' }
 const CIRCLES = { Photography: 'Slow Shutter Circle', Books: 'Quiet Pages', 'Board games': 'Table for Six', Art: 'Sketch Together', Nature: 'Green Mornings', Food: 'Shared Plates' }
@@ -10,6 +13,8 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const [data, setData] = useState(EMPTY)
   const [tab, setTab] = useState('home')
   const [filter, setFilter] = useState('All')
+  const [area, setArea] = useState('All areas')
+  const [soon, setSoon] = useState(false)
   const [toast, setToast] = useState('')
 
   const [server, setServer] = useState({ plans: [], blocked: [] })
@@ -87,7 +92,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     return (
       <div className="card" key={p.id} style={{ '--c': COLORS[p.t] }}>
         <h3>{p.title}</h3>
-        <p>{p.when}<br />{p.where || 'Exact spot shown after approval'}</p>
+        <p>{showWhen(p.when)}{p.area ? ` · ${p.area}` : ''}<br />{p.where || 'Exact spot shown after approval'}</p>
         <small>{p.t} · up to {p.size} people · hosted by {p.own ? 'you' : p.host}</small>
         <div className="row">
           {p.own ? (
@@ -116,6 +121,13 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       </div>
     )
   }
+
+  const shown = server.plans.filter((p) => {
+    const ahead = new Date(p.when) - Date.now()
+    return (filter === 'All' || p.t === filter)
+      && (area === 'All areas' || p.area === area)
+      && (!soon || (ahead > 0 && ahead < 7 * 86400000))
+  })
 
   const chips = (
     <>
@@ -164,8 +176,11 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
         <>
           <h1>Plans</h1>
           <div className="row">{['All', ...interests].map((t) => <button key={t} className={filter === t ? 'chip selected' : 'chip'} onClick={() => setFilter(t)}>{t}</button>)}</div>
-          {visible.filter((p) => filter === 'All' || p.t === filter).map(planCard)}
-          {!visible.length && <p>No plans yet. Host the first one.</p>}
+          <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">{['All areas', ...AREAS].map((a) => <option key={a}>{a}</option>)}</select>
+          <div className="row"><button className={soon ? 'chip selected' : 'chip'} aria-pressed={soon} onClick={() => setSoon(!soon)}>Next 7 days</button></div>
+          <PlanMap plans={shown} onPick={setArea} />
+          {shown.map(planCard)}
+          {!shown.length && <p>No plans match. Change the filters or host one.</p>}
         </>
       )}
 
@@ -179,7 +194,8 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
           }}>
             <input name="title" placeholder="Title" aria-label="Title" required />
             <select name="t" aria-label="Interest">{interests.map((t) => <option key={t}>{t}</option>)}</select>
-            <input name="when" placeholder="Day and time" aria-label="Day and time" required />
+            <input name="when" type="datetime-local" aria-label="Day and time" required />
+            <select name="area" aria-label="Area">{AREAS.map((a) => <option key={a}>{a}</option>)}</select>
             <input name="where" placeholder="Public meeting place (no home addresses)" aria-label="Meeting place" required />
             <select name="size" aria-label="Group size" defaultValue="6"><option>4</option><option>6</option><option>10</option></select>
             <button className="go">Publish plan</button>

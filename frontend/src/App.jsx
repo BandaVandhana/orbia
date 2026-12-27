@@ -51,7 +51,7 @@ function App() {
       })
       setSession(data)
       setSelected(data.interests || [])
-      setScreen('interests')
+      setScreen(type === 'signup' ? 'interests' : 'home')
     } catch (e) {
       setError(e.message)
     }
@@ -101,14 +101,16 @@ function App() {
         <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
         {signup && <p>Join ORBIA and find people around what you love.</p>}
         <form onSubmit={(event) => submitAuth(screen, event)}>
-          <label>Username<input name="username" required /></label>
+          <label>Username<input name="username" required maxLength={20} autoCapitalize="none" {...(signup && { minLength: 3, pattern: '[A-Za-z][A-Za-z0-9_]{2,19}', title: 'Start with a letter; letters, numbers and _ only' })} />
+            {signup && <small>3–20 characters: letters, numbers and _, starting with a letter.</small>}</label>
           {signup && (
             <>
               <label>Name<input name="name" required /></label>
               <label>Date of birth<input name="dob" type="date" required /></label>
             </>
           )}
-          <label>Password<input name="password" type="password" required /></label>
+          <label>Password<input name="password" type="password" required {...(signup && { minLength: 8, maxLength: 64, pattern: '(?=.*[A-Za-z])(?=.*[0-9]).{8,64}', title: 'At least 8 characters with a letter and a number' })} />
+            {signup && <small>At least 8 characters, with a letter and a number. Symbols are fine.</small>}</label>
           <button type="submit">{signup ? 'Create account' : 'Log in'}</button>
         </form>
         <button className="text" onClick={() => setScreen(signup ? 'login' : 'signup')}>
