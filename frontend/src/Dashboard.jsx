@@ -94,6 +94,20 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
         <h3>{p.title}</h3>
         <p>{showWhen(p.when)}{p.area ? ` · ${p.area}` : ''}<br />{p.where || 'Exact spot shown after approval'}</p>
         <small>{p.t} · up to {p.size} people · hosted by {p.own ? 'you' : p.host}</small>
+        {(p.updates || []).map((text, i) => <p key={i}><b>Update:</b> {text}</p>)}
+        {p.own && (
+          <details>
+            <summary>Change time or place</summary>
+            <form onSubmit={async (e) => {
+              e.preventDefault()
+              if (await api(`/plans/${p.id}/edit`, Object.fromEntries(new FormData(e.currentTarget)))) setToast('Plan updated')
+            }}>
+              <input name="when" type="datetime-local" defaultValue={p.when} aria-label="New day and time" />
+              <input name="where" defaultValue={p.where} maxLength={120} aria-label="New meeting place" />
+              <button>Save changes</button>
+            </form>
+          </details>
+        )}
         <div className="row">
           {p.own ? (
             <>
@@ -104,6 +118,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
                   <button onClick={() => act(`/joins/${r.id}/decline`, `${r.name} declined`)}>Decline</button>
                 </span>
               ) : <small key={r.id}>{r.name} is going</small>))}
+              <button onClick={() => act(`/plans/${p.id}/repeat`, 'Added for next week')}>Repeat next week</button>
               <button onClick={() => act(`/plans/${p.id}/cancel`, 'Plan cancelled')}>Cancel plan</button>
             </>
           ) : (
@@ -146,7 +161,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const activity = visible.flatMap((p) => {
     if (p.own) return p.requests.filter((r) => r.status === 'pending').map((r) => `${r.name} wants to join ${p.title}`)
     if (p.status === 'pending') return [`Waiting for the host: ${p.title}`]
-    if (p.status === 'approved') return [`You’re in: ${p.title}`]
+    if (p.status === 'approved') return [`You’re in: ${p.title}`, ...p.updates.map((u) => `${p.title}: ${u}`)]
     return []
   })
 

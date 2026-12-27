@@ -1,5 +1,5 @@
 """Plans, join requests, blocking and reporting."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import os
 
@@ -22,6 +22,12 @@ def register(app, db, current_user):
         joins = db.relationship("Join", cascade="all, delete-orphan")
         place = db.relationship("PlanArea", uselist=False, cascade="all, delete-orphan")
         messages = db.relationship("Message", cascade="all, delete-orphan")
+        updates = db.relationship("PlanUpdate", cascade="all, delete-orphan")
+
+    class PlanUpdate(db.Model):
+        id = db.Column(db.Integer, primary_key=True)
+        plan_id = db.Column(db.ForeignKey("plan.id"), nullable=False, index=True)
+        text = db.Column(db.String(200), nullable=False)
 
     class Message(db.Model):
         id = db.Column(db.Integer, primary_key=True)
@@ -87,6 +93,8 @@ def register(app, db, current_user):
                 # The exact place is only sent to the host and approved people.
                 "where": plan.where if own or status in ("approved", "attended") else None,
             }
+            # Update texts never contain the place itself, so pending people can see them.
+            item["updates"] = [u.text for u in plan.updates] if own or status else []
             if own:
                 item["requests"] = [{"id": j.id, "name": j.user.name, "status": j.status}
                                     for j in plan.joins if j.user_id not in hidden]
@@ -137,6 +145,48 @@ def register(app, db, current_user):
             abort(400)
         db.session.commit()
         return thread(plan, user)
+
+    @app.post("/api/plans/<int:plan_id>/edit")
+    def edit_plan(plan_id):
+        user = me()
+        plan = visible_plan(plan_id, user)
+        if plan.host_id != user.id:
+            abort(404)
+        data = request.get_json()
+        when = str(data.get("when", "")).strip()[:60]
+        where = str(data.get("where", "")).strip()[:120]
+        changed = []
+        if when and when != plan.when:
+            plan.when = when
+            changed.append("time")
+        if where and where != plan.where:
+            plan.where = where
+            changed.append("meeting place")
+        if changed:
+            plan.updates.append(PlanUpdate(text=f"The host changed the {' and '.join(changed)}."))
+            db.session.commit()
+        return listing(user)
+
+    @app.post("/api/plans/<int:plan_id>/repeat")
+    def repeat_plan(plan_id):
+        user = me()
+        plan = visible_plan(plan_id, user)
+        if plan.host_id != user.id:
+            abort(404)
+        try:
+            later = datetime.fromisoformat(plan.when) + timedelta(days=7)
+            while later < datetime.now():
+                later += timedelta(days=7)
+        except ValueError:
+            return jsonify({"error": "Set a date on this plan first."}), 400
+        when = later.strftime("%Y-%m-%dT%H:%M")
+        if Plan.query.filter_by(host_id=user.id, title=plan.title, when=when).first():
+            return jsonify({"error": "Next week's plan already exists."}), 409
+        place = PlanArea(area=plan.place.area) if plan.place else None
+        db.session.add(Plan(host_id=user.id, title=plan.title, topic=plan.topic, when=when,
+                            where=plan.where, size=plan.size, place=place))
+        db.session.commit()
+        return listing(user)
 
     @app.get("/api/plans")
     def list_plans():
