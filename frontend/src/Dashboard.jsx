@@ -2,16 +2,7 @@ import { useEffect, useState } from 'react'
 
 const COLORS = { Photography: '#d99aa8', Books: '#a99bd1', 'Board games': '#e0b182', Art: '#d9a0c0', Nature: '#8fbc9f', Food: '#d8c27e' }
 const CIRCLES = { Photography: 'Slow Shutter Circle', Books: 'Quiet Pages', 'Board games': 'Table for Six', Art: 'Sketch Together', Nature: 'Green Mornings', Food: 'Shared Plates' }
-const SEED = [
-  ['Photography', 'Sunday photo walk', 'Sun 7:00 AM', 'Cubbon Park main gate', 6, 'Asha'],
-  ['Books', 'Silent reading hour', 'Sat 4:00 PM', 'A library café, Indiranagar', 8, 'Rahul'],
-  ['Board games', 'Beginner game evening', 'Fri 6:00 PM', 'A game café, Koramangala', 6, 'Meera'],
-  ['Art', 'Park sketch session', 'Sat 8:00 AM', 'Lalbagh west gate', 8, 'Irfan'],
-  ['Nature', 'Lake walk', 'Sun 6:30 AM', 'Ulsoor Lake entrance', 10, 'Divya'],
-  ['Food', 'Breakfast trail', 'Sun 8:00 AM', 'Basavanagudi', 6, 'Kiran'],
-].map(([t, title, when, where, size, host], i) => ({ id: `s${i}`, t, title, when, where, size, host }))
-const NAMES = ['Neha', 'Arjun', 'Sana', 'Vikram', 'Priya', 'Joel', 'Tara', 'Dev', 'Ravi', 'Zoya']
-const EMPTY = { bio: '', color: '', joined: [], req: {}, mine: [], posts: [], mem: [], blocked: [], notes: [], unread: 0, found: false }
+const EMPTY = { bio: '', color: '', joined: [], posts: [], mem: [], found: false }
 const TABS = [['home', 'Discover'], ['plans', 'Plans'], ['host', 'Host'], ['inbox', 'Activity'], ['corner', 'Corner']]
 
 function load(key) {
@@ -25,6 +16,31 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const [filter, setFilter] = useState('All')
   const [toast, setToast] = useState('')
 
+  const [server, setServer] = useState({ plans: [], blocked: [] })
+  const [problem, setProblem] = useState('')
+
+  async function api(path, body) {
+    try {
+      const response = await fetch(`/api${path}`, body === undefined
+        ? { credentials: 'same-origin' }
+        : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, csrf: session.csrf }) })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result.error || 'Something went wrong. Refresh and try again.')
+      setServer(result); setProblem('')
+      return true
+    } catch (e) {
+      setProblem(e.message)
+      return false
+    }
+  }
+
+  // Refresh so requests and approvals from other people show up.
+  useEffect(() => {
+    api('/plans')
+    const timer = setInterval(() => api('/plans'), 8000)
+    return () => clearInterval(timer)
+  }, [])
+
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify(data)) } catch { /* storage blocked */ } }, [key, data])
   useEffect(() => {
     if (!toast) return undefined
@@ -33,14 +49,10 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   }, [toast])
 
   const update = (change) => setData((old) => { const next = structuredClone(old); change(next); return next })
-  const note = (message, change) => {
-    setToast(message)
-    update((d) => { change?.(d); d.notes.unshift(message); d.unread += 1 })
-  }
-  const go = (name) => { setTab(name); window.scrollTo(0, 0); if (name === 'inbox') update((d) => { d.unread = 0 }) }
+  const go = (name) => { setTab(name); window.scrollTo(0, 0); api('/plans') }
+  const act = async (path, message) => { if (await api(path, {})) setToast(message) }
   const interests = [...new Set([...Object.keys(COLORS), ...tags])]
   const likes = (t) => !tags.length || tags.includes(t)
-  const plans = [...data.mine, ...SEED]
   const flip = (list, item) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
 
   function submit(handler) {
@@ -51,40 +63,39 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     }
   }
 
+  function attended(p) {
+    act(`/plans/${p.id}/attended`, `New memory: ${p.title}`)
+    update((d) => { d.mem.unshift({ id: `p${p.id}`, t: p.t, title: p.title, note: '' }) })
+    setTab('corner')
+  }
+
   function planCard(p) {
-    const state = data.req[p.id]
-    const show = p.own || state === 'approved' || state === 'done'
+    const state = p.status
     return (
       <div className="card" key={p.id} style={{ '--c': COLORS[p.t] }}>
         <h3>{p.title}</h3>
-        <p>{p.when}<br />{show ? p.where : 'Exact spot shown after approval'}</p>
+        <p>{p.when}<br />{p.where || 'Exact spot shown after approval'}</p>
         <small>{p.t} · up to {p.size} people · hosted by {p.own ? 'you' : p.host}</small>
         <div className="row">
           {p.own ? (
             <>
-              {p.asks.map((name) => (
-                <span className="row" key={name}>
-                  <small>{name} wants to join</small>
-                  <button className="go" onClick={() => update((d) => { const m = d.mine.find((x) => x.id === p.id); m.asks = m.asks.filter((n) => n !== name); m.going.push(name) })}>Approve</button>
-                  <button onClick={() => update((d) => { const m = d.mine.find((x) => x.id === p.id); m.asks = m.asks.filter((n) => n !== name) })}>Decline</button>
+              {p.requests.map((r) => (r.status === 'pending' ? (
+                <span className="row" key={r.id}>
+                  <small>{r.name} wants to join</small>
+                  <button className="go" onClick={() => act(`/joins/${r.id}/approve`, `${r.name} approved`)}>Approve</button>
+                  <button onClick={() => act(`/joins/${r.id}/decline`, `${r.name} declined`)}>Decline</button>
                 </span>
-              ))}
-              {p.going.length > 0 && <small>Going: {p.going.join(', ')}</small>}
-              <button onClick={() => {
-                const name = NAMES.find((n) => !p.asks.includes(n) && !p.going.includes(n))
-                if (!name || p.asks.length + p.going.length >= p.size - 1) return setToast('This plan is full')
-                return note(`${name} wants to join ${p.title}`, (d) => d.mine.find((x) => x.id === p.id).asks.push(name))
-              }}>Demo: get a request</button>
-              <button onClick={() => note('Plan cancelled', (d) => { d.mine = d.mine.filter((x) => x.id !== p.id) })}>Cancel plan</button>
+              ) : <small key={r.id}>{r.name} is going</small>))}
+              <button onClick={() => act(`/plans/${p.id}/cancel`, 'Plan cancelled')}>Cancel plan</button>
             </>
           ) : (
             <>
-              {!state && <button className="go" onClick={() => note(`Request sent for ${p.title}`, (d) => { d.req[p.id] = 'pending' })}>Request to join</button>}
-              {state === 'pending' && <button onClick={() => note(`You’re in: ${p.title}`, (d) => { d.req[p.id] = 'approved' })}>Demo: host approves</button>}
-              {state === 'approved' && <button className="go" onClick={() => { note(`New memory: ${p.title}`, (d) => { d.req[p.id] = 'done'; d.mem.unshift({ id: p.id, t: p.t, title: p.title, note: '' }) }); setTab('corner') }}>I attended</button>}
-              {(state === 'pending' || state === 'approved') && <button onClick={() => update((d) => { delete d.req[p.id] })}>Leave</button>}
-              {state === 'done' && <small>Attended</small>}
-              <button onClick={() => { setToast(`${p.host} blocked`); update((d) => { d.blocked.push(p.host); delete d.req[p.id] }) }}>Report and block host</button>
+              {!state && <button className="go" onClick={() => act(`/plans/${p.id}/join`, 'Request sent')}>Request to join</button>}
+              {state === 'pending' && <small>Waiting for the host</small>}
+              {state === 'approved' && <button className="go" onClick={() => attended(p)}>I attended</button>}
+              {(state === 'pending' || state === 'approved') && <button onClick={() => act(`/plans/${p.id}/leave`, 'You left the plan')}>Leave</button>}
+              {state === 'attended' && <small>Attended</small>}
+              <button onClick={() => act(`/plans/${p.id}/report`, `${p.host} reported and blocked`)}>Report and block host</button>
             </>
           )}
         </div>
@@ -104,12 +115,18 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     </>
   )
 
-  const visible = plans.filter((p) => !data.blocked.includes(p.host))
-  const suggestion = visible.find((p) => !p.own && likes(p.t) && !data.req[p.id])
+  const visible = server.plans
+  const suggestion = visible.find((p) => !p.own && likes(p.t) && !p.status)
+  const activity = visible.flatMap((p) => {
+    if (p.own) return p.requests.filter((r) => r.status === 'pending').map((r) => `${r.name} wants to join ${p.title}`)
+    if (p.status === 'pending') return [`Waiting for the host: ${p.title}`]
+    if (p.status === 'approved') return [`You’re in: ${p.title}`]
+    return []
+  })
 
   return (
     <main style={data.color ? { '--acc': data.color, '--on': '#fff' } : undefined}>
-      {error && <p className="error">{error}</p>}
+      {(error || problem) && <p className="error">{error || problem}</p>}
 
       {tab === 'home' && (
         <>
@@ -134,17 +151,18 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
           <h1>Plans</h1>
           <div className="row">{['All', ...interests].map((t) => <button key={t} className={filter === t ? 'chip selected' : 'chip'} onClick={() => setFilter(t)}>{t}</button>)}</div>
           {visible.filter((p) => filter === 'All' || p.t === filter).map(planCard)}
+          {!visible.length && <p>No plans yet. Host the first one.</p>}
         </>
       )}
 
       {tab === 'host' && (
         <>
           <h1>Host a plan</h1>
-          <form onSubmit={submit((f) => {
-            if (!f.title.trim() || !f.when.trim() || !f.where.trim()) return false
-            note(`Published ${f.title}`, (d) => d.mine.unshift({ ...f, size: Number(f.size), id: `u${Date.now()}`, own: true, asks: [], going: [] }))
-            setFilter('All'); setTab('plans'); return true
-          })}>
+          <form onSubmit={async (e) => {
+            e.preventDefault()
+            const form = e.currentTarget
+            if (await api('/plans', Object.fromEntries(new FormData(form)))) { setToast('Plan published'); setFilter('All'); setTab('plans') }
+          }}>
             <input name="title" placeholder="Title" aria-label="Title" required />
             <select name="t" aria-label="Interest">{interests.map((t) => <option key={t}>{t}</option>)}</select>
             <input name="when" placeholder="Day and time" aria-label="Day and time" required />
@@ -158,9 +176,9 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'inbox' && (
         <>
           <h1>Activity</h1>
-          {data.notes.length ? data.notes.map((n, i) => <div className="card" key={`${data.notes.length - i}`}>{n}</div>) : <p>Join or host a plan and updates show up here.</p>}
-          {data.blocked.length > 0 && <h2>Blocked</h2>}
-          {data.blocked.map((h) => <div className="row" key={h}>{h}<button onClick={() => update((d) => { d.blocked = d.blocked.filter((x) => x !== h) })}>Unblock</button></div>)}
+          {activity.length ? activity.map((n, i) => <div className="card" key={i}>{n}</div>) : <p>Join or host a plan and updates show up here.</p>}
+          {server.blocked.length > 0 && <h2>Blocked</h2>}
+          {server.blocked.map((b) => <div className="row" key={b.id}>{b.name}<button onClick={() => act(`/unblock/${b.id}`, `${b.name} unblocked`)}>Unblock</button></div>)}
         </>
       )}
 
@@ -199,7 +217,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
       {toast && <div className="toast" role="status">{toast}</div>}
       <nav>
-        {TABS.map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{id === 'inbox' && data.unread ? ` (${data.unread})` : ''}</button>)}
+        {TABS.map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{id === 'inbox' && activity.length ? ` (${activity.length})` : ''}</button>)}
         {themeButton}
         <button onClick={onLogout}>Log out</button>
       </nav>

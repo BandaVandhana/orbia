@@ -7,6 +7,8 @@ from flask import Flask, abort, jsonify, request, send_from_directory, session
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from plans import register as register_plans
+
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
@@ -186,6 +188,9 @@ def frontend(path):
         503,
     )
 
+
+app.extensions["user_model"] = User
+register_plans(app, db, current_user)
 
 with app.app_context():
     db.create_all()
