@@ -1,7 +1,9 @@
 """Plans, join requests, blocking and reporting."""
 from datetime import datetime, timezone
 
-from flask import abort, jsonify, request
+import os
+
+from flask import abort, jsonify, redirect, render_template_string, request, session
 
 
 def register(app, db, current_user):
@@ -35,11 +37,17 @@ def register(app, db, current_user):
         plan_title = db.Column(db.String(80), nullable=False)
         created = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
+    class Suspended(db.Model):
+        user_id = db.Column(db.ForeignKey("user.id"), primary_key=True)
+
+    app.extensions["is_suspended"] = lambda user_id: db.session.get(Suspended, user_id) is not None
+
     def me():
         return current_user() or abort(401)
 
     def hidden_ids(user):
-        return ({b.blocked_id for b in Block.query.filter_by(blocker_id=user.id)}
+        return ({s.user_id for s in Suspended.query}
+                | {b.blocked_id for b in Block.query.filter_by(blocker_id=user.id)}
                 | {b.blocker_id for b in Block.query.filter_by(blocked_id=user.id)})
 
     def visible_plan(plan_id, user):
@@ -128,6 +136,45 @@ def register(app, db, current_user):
             abort(400)
         db.session.commit()
         return listing(user)
+
+    admin_page = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Reports</title>
+<body style="font:16px system-ui;max-width:640px;margin:auto;padding:20px">
+<h1>Reports ({{rows|length}})</h1>
+{% for r, by, who in rows %}<div style="border:1px solid #ccc;border-radius:12px;padding:12px;margin:10px 0">
+<b>{{who.name}} (@{{who.username}})</b> reported by @{{by.username}}<br>Plan: {{r.plan_title}} · {{r.created.strftime('%d %b %H:%M')}} UTC
+<form method=post action="/admin/reports/{{r.id}}"><input type=hidden name=csrf value="{{csrf}}">
+<button name=action value=dismiss>Dismiss</button> <button name=action value=suspend>Suspend user</button></form></div>
+{% else %}<p>No open reports.</p>{% endfor %}"""
+
+    def admin():
+        admins = os.environ.get("ADMIN_USERS", "").lower().replace(" ", "").split(",")
+        user = current_user()
+        if not user or user.username not in admins:
+            abort(404)
+
+    @app.get("/admin/reports")
+    def reports():
+        admin()
+        user_model = app.extensions["user_model"]
+        rows = [(r, db.session.get(user_model, r.reporter_id), db.session.get(user_model, r.reported_id))
+                for r in Report.query.order_by(Report.id.desc())]
+        return render_template_string(admin_page, rows=rows, csrf=session["csrf"])
+
+    @app.post("/admin/reports/<int:report_id>")
+    def handle_report(report_id):
+        admin()
+        if request.form.get("csrf") != session["csrf"]:
+            abort(400)
+        report = db.session.get(Report, report_id) or abort(404)
+        if request.form.get("action") == "suspend":
+            db.session.merge(Suspended(user_id=report.reported_id))
+            Report.query.filter_by(reported_id=report.reported_id).delete()
+        elif request.form.get("action") == "dismiss":
+            db.session.delete(report)
+        else:
+            abort(400)
+        db.session.commit()
+        return redirect("/admin/reports")
 
     @app.post("/api/unblock/<int:user_id>")
     def unblock(user_id):

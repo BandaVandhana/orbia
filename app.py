@@ -1,6 +1,7 @@
 import os
 import re
 import secrets
+import time
 from datetime import date
 
 from flask import Flask, abort, jsonify, request, send_from_directory, session
@@ -46,7 +47,23 @@ def age(dob):
 
 
 def current_user():
-    return db.session.get(User, session.get("uid", 0))
+    user = db.session.get(User, session.get("uid", 0))
+    if user and app.extensions["is_suspended"](user.id):
+        session.pop("uid", None)
+        return None
+    return user
+
+
+# Login limit: 5 wrong passwords for one username (20 from one address) locks for 15 minutes.
+# Kept in memory, so it resets on restart and isn't shared between server processes.
+FAILS = {}
+WINDOW = 15 * 60
+
+
+def too_many(key, limit):
+    recent = [t for t in FAILS.get(key, []) if time.time() - t < WINDOW]
+    FAILS[key] = recent
+    return len(recent) >= limit
 
 
 def user_payload(user):
@@ -93,14 +110,14 @@ def signup():
     except ValueError:
         dob = None
 
-    if not re.fullmatch(r"[a-z0-9_]{3,20}", username):
-        return jsonify({"error": "Username must be 3-20 letters, numbers or underscore."}), 400
+    if not re.fullmatch(r"[a-z][a-z0-9_]{2,19}", username):
+        return jsonify({"error": "Username: 3-20 characters, starting with a letter; only letters, numbers and _."}), 400
     if not name or not dob:
         return jsonify({"error": "Enter your name and date of birth."}), 400
     if age(dob) < 18:
         return jsonify({"error": "You need to be 18 or older."}), 400
-    if len(password) < 8:
-        return jsonify({"error": "Password needs 8+ characters."}), 400
+    if not (8 <= len(password) <= 64 and re.search(r"[A-Za-z]", password) and re.search(r"[0-9]", password)):
+        return jsonify({"error": "Password: 8-64 characters with at least one letter and one number."}), 400
     if User.query.filter_by(username=username).first():
         return jsonify({"error": "That username is taken."}), 409
 
@@ -122,9 +139,17 @@ def signup():
 def login():
     data = request.get_json(silent=True) or {}
     username = str(data.get("username", "")).strip().lower()
+    by_user, by_ip = (request.remote_addr, username[:20]), request.remote_addr
+    if too_many(by_user, 5) or too_many(by_ip, 20):
+        return jsonify({"error": "Too many attempts. Try again in 15 minutes."}), 429
     user = User.query.filter_by(username=username).first()
     if not user or not check_password_hash(user.password_hash, str(data.get("password", ""))):
+        FAILS[by_user].append(time.time())
+        FAILS[by_ip].append(time.time())
         return jsonify({"error": "Wrong username or password."}), 401
+    if app.extensions["is_suspended"](user.id):
+        return jsonify({"error": "This account is suspended."}), 403
+    FAILS.pop(by_user, None)
     sign_in(user)
     payload = user_payload(user)
     payload["csrf"] = session["csrf"]
