@@ -72,6 +72,16 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     setTab('corner')
   }
 
+  function addPhoto(id, input) {
+    const file = input.files[0]
+    input.value = ''
+    if (!file) return
+    if (file.size > 5_000_000) { setProblem('That photo is too large (5 MB max).'); return }
+    const reader = new FileReader()
+    reader.onload = () => save('photo', { id, image: reader.result }, 'Photo added')
+    reader.readAsDataURL(file)
+  }
+
   function planCard(p) {
     const state = p.status
     return (
@@ -212,6 +222,15 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
           {data.mem.map((m) => (
             <form className="card" key={m.id} style={{ '--c': COLORS[m.t] }} onSubmit={(e) => { e.preventDefault(); save('memory', { id: m.id, text: e.currentTarget.note.value }, 'Memory saved') }}>
               <h3>{m.title}</h3>
+              <div className="row">
+                {(m.photos || []).map((photo) => (
+                  <span key={photo}>
+                    <img src={`/api/photos/${photo}`} alt={`From ${m.title}`} style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 12, display: 'block' }} />
+                    <button type="button" className="text" onClick={() => save('delete-photo', { id: photo })}>Remove</button>
+                  </span>
+                ))}
+              </div>
+              <label>Add a photo<input type="file" accept="image/*" onChange={(e) => addPhoto(m.id, e.target)} /></label>
               <textarea name="note" defaultValue={m.note} placeholder="What do you want to remember?" aria-label={`Note for ${m.title}`} />
               <small>Only me</small><button>Save memory</button>
             </form>

@@ -1,7 +1,26 @@
 """Corner profile, thoughts, communities and memories."""
+import base64
+import io
 import re
 
-from flask import abort, jsonify, request
+from flask import Response, abort, jsonify, request
+from PIL import Image, ImageOps
+
+MAX_PHOTOS, MAX_UPLOAD = 4, 8_000_000
+
+
+def clean_jpeg(data_url):
+    """Re-encode the upload so location and other hidden metadata are dropped."""
+    try:
+        raw = base64.b64decode(str(data_url).split(",", 1)[1], validate=True)
+        image = Image.open(io.BytesIO(raw))
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        image.thumbnail((1280, 1280))
+    except Exception:  # anything that is not a readable, sensibly sized picture
+        return None
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=82)
+    return out.getvalue()
 
 
 def register(app, db, current_user):
@@ -28,6 +47,12 @@ def register(app, db, current_user):
         title = db.Column(db.String(80), nullable=False)
         note = db.Column(db.String(1000), nullable=False, default="")
 
+    class Photo(db.Model):
+        id = db.Column(db.Integer, primary_key=True)
+        memory_id = db.Column(db.ForeignKey("memory.id"), nullable=False, index=True)
+        user_id = db.Column(db.ForeignKey("user.id"), nullable=False)
+        data = db.Column(db.LargeBinary, nullable=False)
+
     # Called by plans.py when someone marks a plan attended.
     app.extensions["remember"] = lambda user, plan: db.session.add(
         Memory(user_id=user.id, topic=plan.topic, title=plan.title))
@@ -51,7 +76,8 @@ def register(app, db, current_user):
             "joined": [m.name for m in Membership.query.filter_by(user_id=user.id)],
             "posts": [{"id": t.id, "text": t.text, "vis": t.vis}
                       for t in Thought.query.filter_by(user_id=user.id).order_by(Thought.id.desc())],
-            "mem": [{"id": m.id, "t": m.topic, "title": m.title, "note": m.note}
+            "mem": [{"id": m.id, "t": m.topic, "title": m.title, "note": m.note,
+                     "photos": [p.id for p in Photo.query.filter_by(memory_id=m.id)]}
                     for m in Memory.query.filter_by(user_id=user.id).order_by(Memory.id.desc())],
         })
 
@@ -60,6 +86,11 @@ def register(app, db, current_user):
         if not item or item.user_id != user.id:
             abort(404)
         return item
+
+    @app.get("/api/photos/<int:photo_id>")
+    def photo(photo_id):
+        item = owned(Photo, photo_id, me())
+        return Response(item.data, mimetype="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
     @app.get("/api/corner")
     def get_corner():
@@ -88,6 +119,18 @@ def register(app, db, current_user):
             db.session.delete(owned(Thought, data.get("id"), user))
         elif action == "memory":
             owned(Memory, data.get("id"), user).note = text[:1000]
+        elif action == "photo":
+            memory = owned(Memory, data.get("id"), user)
+            if Photo.query.filter_by(memory_id=memory.id).count() >= MAX_PHOTOS:
+                return jsonify({"error": "Up to 4 photos per memory."}), 400
+            if len(str(data.get("image", ""))) > MAX_UPLOAD:
+                return jsonify({"error": "That photo is too large (about 5 MB max)."}), 400
+            jpeg = clean_jpeg(data.get("image"))
+            if not jpeg:
+                return jsonify({"error": "That file is not a photo we can read."}), 400
+            db.session.add(Photo(memory_id=memory.id, user_id=user.id, data=jpeg))
+        elif action == "delete-photo":
+            db.session.delete(owned(Photo, data.get("id"), user))
         else:
             abort(400)
         db.session.commit()
