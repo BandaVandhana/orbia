@@ -108,6 +108,7 @@ def register(app, db, current_user):
             db.session.delete(join)
         elif action == "attended" and join and join.status == "approved":
             join.status = "attended"
+            app.extensions["remember"](user, plan)
         elif action == "cancel" and own:
             db.session.delete(plan)
         elif action == "report" and not own:

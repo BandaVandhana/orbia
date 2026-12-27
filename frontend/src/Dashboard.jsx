@@ -5,13 +5,8 @@ const CIRCLES = { Photography: 'Slow Shutter Circle', Books: 'Quiet Pages', 'Boa
 const EMPTY = { bio: '', color: '', joined: [], posts: [], mem: [], found: false }
 const TABS = [['home', 'Discover'], ['plans', 'Plans'], ['host', 'Host'], ['inbox', 'Activity'], ['corner', 'Corner']]
 
-function load(key) {
-  try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(key)) } } catch { return EMPTY }
-}
-
 export default function Dashboard({ session, tags, onTags, onLogout, themeButton, error }) {
-  const key = `orbia2:${session.user}`
-  const [data, setData] = useState(() => load(key))
+  const [data, setData] = useState(EMPTY)
   const [tab, setTab] = useState('home')
   const [filter, setFilter] = useState('All')
   const [toast, setToast] = useState('')
@@ -26,7 +21,9 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
         : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, csrf: session.csrf }) })
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(result.error || 'Something went wrong. Refresh and try again.')
-      setServer(result); setProblem('')
+      if (path.startsWith('/corner')) setData(result)
+      else setServer(result)
+      setProblem('')
       return true
     } catch (e) {
       setProblem(e.message)
@@ -36,19 +33,23 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
   // Refresh so requests and approvals from other people show up.
   useEffect(() => {
+    api('/corner')
     api('/plans')
     const timer = setInterval(() => api('/plans'), 8000)
     return () => clearInterval(timer)
   }, [])
 
-  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(data)) } catch { /* storage blocked */ } }, [key, data])
   useEffect(() => {
     if (!toast) return undefined
     const timer = setTimeout(() => setToast(''), 1800)
     return () => clearTimeout(timer)
   }, [toast])
 
-  const update = (change) => setData((old) => { const next = structuredClone(old); change(next); return next })
+  const save = async (action, body, message) => {
+    const ok = await api(`/corner/${action}`, body)
+    if (ok && message) setToast(message)
+    return ok
+  }
   const go = (name) => { setTab(name); window.scrollTo(0, 0); api('/plans') }
   const act = async (path, message) => { if (await api(path, {})) setToast(message) }
   const interests = [...new Set([...Object.keys(COLORS), ...tags])]
@@ -63,9 +64,10 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     }
   }
 
-  function attended(p) {
-    act(`/plans/${p.id}/attended`, `New memory: ${p.title}`)
-    update((d) => { d.mem.unshift({ id: `p${p.id}`, t: p.t, title: p.title, note: '' }) })
+  async function attended(p) {
+    if (!(await api(`/plans/${p.id}/attended`, {}))) return
+    await api('/corner')
+    setToast(`New memory: ${p.title}`)
     setTab('corner')
   }
 
@@ -139,7 +141,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
             return (
               <div className="card" key={t} style={{ '--c': COLORS[t] }}>
                 <h3>{name}</h3><small>{t} · open to everyone</small>
-                <div className="row"><button className={joined ? '' : 'go'} onClick={() => update((d) => { d.joined = flip(d.joined, name) })}>{joined ? 'Joined ✓' : 'Join'}</button></div>
+                <div className="row"><button className={joined ? '' : 'go'} onClick={() => save('community', { text: name })}>{joined ? 'Joined ✓' : 'Join'}</button></div>
               </div>
             )
           })}
@@ -185,28 +187,28 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'corner' && (
         <>
           <div className="cover"><h1>{session.name}</h1><p>{data.bio || 'Add a line about you.'}</p></div>
-          <form className="row" onSubmit={submit(({ bio }) => { update((d) => { d.bio = bio }); setToast('Intro saved') })}>
+          <form className="row" onSubmit={(e) => { e.preventDefault(); save('bio', { text: e.currentTarget.bio.value }, 'Intro saved') }}>
             <input name="bio" defaultValue={data.bio} key={data.bio} placeholder="About you" aria-label="About you" />
             <button>Save intro</button>
           </form>
           <div className="row">
-            <label className="row">Accent <input type="color" value={data.color || '#4a7262'} onChange={(e) => update((d) => { d.color = e.target.value })} /></label>
-            <button onClick={() => update((d) => { d.color = '' })}>Default colour</button>
-            <button onClick={() => update((d) => { d.found = !d.found })}>Discoverable: {data.found ? 'on' : 'off'}</button>
+            <label className="row">Accent <input type="color" key={data.color} defaultValue={data.color || '#4a7262'} onBlur={(e) => save('color', { text: e.target.value }, 'Colour saved')} /></label>
+            <button onClick={() => save('color', { text: '' })}>Default colour</button>
+            <button onClick={() => save('found', { value: !data.found })}>Discoverable: {data.found ? 'on' : 'off'}</button>
           </div>
           <h2>Interests</h2>
           {chips}
           <h2>Thoughts</h2>
-          <form onSubmit={submit(({ text, vis }) => { if (!text.trim()) return false; update((d) => d.posts.unshift({ id: Date.now(), text, vis })); return true })}>
+          <form onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; if (await save('thought', Object.fromEntries(new FormData(form)), 'Thought saved')) form.reset() }}>
             <textarea name="text" placeholder="Write something" aria-label="Thought" />
             <select name="vis" aria-label="Who can see this"><option>Only me</option><option>My communities</option><option>Public</option></select>
             <button className="go">Save thought</button>
           </form>
-          {data.posts.map((p, i) => <div className="card" key={p.id || i}><p>{p.text}</p><small>{p.vis}</small> <button onClick={() => update((d) => d.posts.splice(i, 1))}>Delete</button></div>)}
+          {data.posts.map((p) => <div className="card" key={p.id}><p>{p.text}</p><small>{p.vis}</small> <button onClick={() => save('delete-thought', { id: p.id })}>Delete</button></div>)}
           <h2>Memories</h2>
           {!data.mem.length && <p>Attend a plan and your first memory appears here.</p>}
-          {data.mem.map((m, i) => (
-            <form className="card" key={m.id || m.title} style={{ '--c': COLORS[m.t] }} onSubmit={(e) => { e.preventDefault(); const text = e.currentTarget.note.value; update((d) => { d.mem[i].note = text }); setToast('Memory saved') }}>
+          {data.mem.map((m) => (
+            <form className="card" key={m.id} style={{ '--c': COLORS[m.t] }} onSubmit={(e) => { e.preventDefault(); save('memory', { id: m.id, text: e.currentTarget.note.value }, 'Memory saved') }}>
               <h3>{m.title}</h3>
               <textarea name="note" defaultValue={m.note} placeholder="What do you want to remember?" aria-label={`Note for ${m.title}`} />
               <small>Only me</small><button>Save memory</button>
