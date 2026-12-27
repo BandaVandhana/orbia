@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Chat from './Chat.jsx'
 
 const COLORS = { Photography: '#d99aa8', Books: '#a99bd1', 'Board games': '#e0b182', Art: '#d9a0c0', Nature: '#8fbc9f', Food: '#d8c27e' }
 const CIRCLES = { Photography: 'Slow Shutter Circle', Books: 'Quiet Pages', 'Board games': 'Table for Six', Art: 'Sketch Together', Nature: 'Green Mornings', Food: 'Shared Plates' }
@@ -101,6 +102,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
             </>
           )}
         </div>
+        {(p.own || state === 'approved' || state === 'attended') && <Chat planId={p.id} csrf={session.csrf} />}
       </div>
     )
   }

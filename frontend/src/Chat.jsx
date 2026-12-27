@@ -1,0 +1,56 @@
+import { useCallback, useEffect, useState } from 'react'
+
+export default function Chat({ planId, csrf }) {
+  const [open, setOpen] = useState(false)
+  const [messages, setMessages] = useState([])
+  const [status, setStatus] = useState('')
+
+  const call = useCallback(async (path, body) => {
+    try {
+      const response = await fetch(`/api${path}`, body
+        ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, csrf }) }
+        : { credentials: 'same-origin' })
+      if (!response.ok) throw new Error('failed')
+      setMessages((await response.json()).messages)
+      return true
+    } catch {
+      setStatus('Couldn’t reach the discussion. Try again.')
+      return false
+    }
+  }, [csrf])
+
+  useEffect(() => {
+    if (!open) return undefined
+    const load = () => call(`/plans/${planId}/messages`)
+    load()
+    const timer = setInterval(load, 4000)
+    return () => clearInterval(timer)
+  }, [open, planId, call])
+
+  async function send(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const text = form.text.value.trim()
+    if (text && await call(`/plans/${planId}/messages`, { text })) { form.reset(); setStatus('') }
+  }
+
+  if (!open) return <button onClick={() => setOpen(true)}>Open discussion</button>
+  return (
+    <div>
+      <button onClick={() => setOpen(false)}>Close discussion</button>
+      {!messages.length && <p>No messages yet. Say hello.</p>}
+      {messages.map((m) => (
+        <div className="row" key={m.id}>
+          <span><b>{m.own ? 'You' : m.name}:</b> {m.text}</span>
+          {m.canDelete && <button className="text" onClick={() => call(`/messages/${m.id}/delete`, {})}>Delete</button>}
+          {!m.own && <button className="text" onClick={async () => { if (await call(`/messages/${m.id}/report`, {})) setStatus('Message reported.') }}>Report</button>}
+        </div>
+      ))}
+      <form className="row" onSubmit={send}>
+        <input name="text" maxLength={500} placeholder="Message the group" aria-label="Message the group" />
+        <button className="go">Send</button>
+      </form>
+      {status && <small>{status}</small>}
+    </div>
+  )
+}

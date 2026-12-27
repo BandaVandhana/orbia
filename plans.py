@@ -17,6 +17,14 @@ def register(app, db, current_user):
         size = db.Column(db.Integer, nullable=False)
         host = db.relationship("User")
         joins = db.relationship("Join", cascade="all, delete-orphan")
+        messages = db.relationship("Message", cascade="all, delete-orphan")
+
+    class Message(db.Model):
+        id = db.Column(db.Integer, primary_key=True)
+        plan_id = db.Column(db.ForeignKey("plan.id"), nullable=False, index=True)
+        user_id = db.Column(db.ForeignKey("user.id"), nullable=False)
+        text = db.Column(db.String(500), nullable=False)
+        user = db.relationship("User")
 
     class Join(db.Model):
         id = db.Column(db.Integer, primary_key=True)
@@ -78,6 +86,49 @@ def register(app, db, current_user):
         blocked = [{"id": b.blocked_id, "name": db.session.get(app.extensions["user_model"], b.blocked_id).name}
                    for b in Block.query.filter_by(blocker_id=user.id)]
         return jsonify({"plans": result, "blocked": blocked})
+
+    def member_plan(plan_id, user):
+        """Only the host and approved people may read or write the discussion."""
+        plan = visible_plan(plan_id, user)
+        approved = any(j.user_id == user.id and j.status != "pending" for j in plan.joins)
+        if plan.host_id != user.id and not approved:
+            abort(404)
+        return plan
+
+    def thread(plan, user):
+        hidden = hidden_ids(user)
+        return jsonify({"messages": [
+            {"id": m.id, "name": m.user.name, "text": m.text, "own": m.user_id == user.id,
+             "canDelete": user.id in (m.user_id, plan.host_id)}
+            for m in Message.query.filter_by(plan_id=plan.id).order_by(Message.id)
+            if m.user_id not in hidden]})
+
+    @app.route("/api/plans/<int:plan_id>/messages", methods=["GET", "POST"])
+    def messages(plan_id):
+        user = me()
+        plan = member_plan(plan_id, user)
+        if request.method == "POST":
+            text = str(request.get_json().get("text", "")).strip()[:500]
+            if not text:
+                return jsonify({"error": "Write a message first."}), 400
+            db.session.add(Message(plan_id=plan.id, user_id=user.id, text=text))
+            db.session.commit()
+        return thread(plan, user)
+
+    @app.post("/api/messages/<int:message_id>/<action>")
+    def message_action(message_id, action):
+        user = me()
+        message = db.session.get(Message, message_id) or abort(404)
+        plan = member_plan(message.plan_id, user)
+        if action == "delete" and user.id in (message.user_id, plan.host_id):
+            db.session.delete(message)
+        elif action == "report" and message.user_id != user.id:
+            db.session.add(Report(reporter_id=user.id, reported_id=message.user_id,
+                                  plan_title=f"Message: {message.text}"[:80]))
+        else:
+            abort(400)
+        db.session.commit()
+        return thread(plan, user)
 
     @app.get("/api/plans")
     def list_plans():
