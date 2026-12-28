@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { call } from './social.js'
 
 const VISIBILITY = ['Only me', 'My communities', 'Public']
@@ -12,6 +13,13 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
     } catch (e) {
       toast(e.message)
     }
+  }
+  const settings = useRef(null)
+  function editBio() {
+    const panel = settings.current
+    panel.open = true
+    panel.querySelector('input[name=bio]').focus({ preventScroll: true })
+    panel.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
   const image = (kind) => `/api/people/${style.id}/${kind}?v=${style.v}`
   const picker = (kind) => <input className="hidden-file" type="file" accept="image/*" aria-label={kind === 'avatar' ? 'Profile picture' : 'Cover image'} onChange={(e) => pickImage(kind, e.target)} />
@@ -30,7 +38,10 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
               <span className="head">{style.avatar ? <img src={image('avatar')} alt="Your profile" /> : '👤'}</span>
             </label>
           </div>
-          <p>{data.bio || 'Add a line about you.'}</p>
+          <button type="button" className="bio-edit" onClick={editBio}>
+            <span>{data.bio || 'Add a line about you.'}</span>
+            <small>✏️ Edit in Customise my corner</small>
+          </button>
           <div className="row">
             {style.cover && <button onClick={() => restyle({ kind: 'cover', image: '' })}>Remove cover</button>}
             {style.avatar && <button onClick={() => restyle({ kind: 'avatar', image: '' })}>Remove profile picture</button>}
@@ -38,7 +49,7 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
         </div>
       </div>
 
-      <details className="card">
+      <details className="card" ref={settings}>
         <summary>Customise my corner</summary>
         <form className="row" key={data.bio} onSubmit={(e) => { e.preventDefault(); save('bio', { text: e.currentTarget.bio.value }, 'Intro saved') }}>
           <input name="bio" defaultValue={data.bio} placeholder="About you" aria-label="About you" />

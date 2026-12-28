@@ -60,3 +60,10 @@ details.card summary { cursor: pointer; font-weight: 600; }
 .who { justify-content: space-between; flex-wrap: nowrap; }
 .who h1 { min-width: 0; overflow-wrap: anywhere; }
 .head { flex: none; }
+
+button.bio-edit { display: block; width: 100%; text-align: left; background: transparent; border: 1px dashed transparent; border-radius: 12px; padding: 8px; margin: 8px 0; color: var(--mute); }
+button.bio-edit:hover, button.bio-edit:focus-visible { border-color: var(--acc); transform: none; }
+.bio-edit span { display: block; overflow-wrap: anywhere; }
+.bio-edit small { visibility: hidden; color: var(--acc); }
+.bio-edit:hover small, .bio-edit:focus-visible small { visibility: visible; }
+@media (hover: none) { .bio-edit small { visibility: visible; } }
