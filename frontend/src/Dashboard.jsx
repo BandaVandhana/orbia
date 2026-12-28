@@ -15,6 +15,14 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const [data, setData] = useState(EMPTY)
   const [style, setStyle] = useState({ layout: 'stack', theme: 'sage', dates: {} })
   const [person, setPerson] = useState(null)
+  const [notices, setNotices] = useState([])
+
+  useEffect(() => {
+    const load = () => call('/notices').then((r) => setNotices(r.notices)).catch(() => {})
+    load()
+    const timer = setInterval(load, 8000)
+    return () => clearInterval(timer)
+  }, [])
 
   async function restyle(body) {
     try { setStyle(await call('/style', body, session.csrf)) } catch (e) { setToast(e.message) }
@@ -240,7 +248,9 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'inbox' && (
         <>
           <h1>Activity</h1>
-          {activity.length ? activity.map((n, i) => <div className="card" key={i}>{n}</div>) : <p>Join or host a plan and updates show up here.</p>}
+          {notices.map((n) => <div className="card" key={`n${n.id}`}>{n.text}</div>)}
+          {notices.length > 0 && <button onClick={async () => { try { setNotices((await call('/notices/clear', {}, session.csrf)).notices) } catch (e) { setToast(e.message) } }}>Clear notifications</button>}
+          {activity.length ? activity.map((n, i) => <div className="card" key={i}>{n}</div>) : !notices.length && <p>Join or host a plan and updates show up here.</p>}
           {server.blocked.length > 0 && <h2>Blocked</h2>}
           {server.blocked.map((b) => <div className="row" key={b.id}>{b.name}<button onClick={() => act(`/unblock/${b.id}`, `${b.name} unblocked`)}>Unblock</button></div>)}
         </>
@@ -313,7 +323,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
       {toast && <div className="toast" role="status">{toast}</div>}
       <nav>
-        {TABS.map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{id === 'inbox' && activity.length ? ` (${activity.length})` : ''}</button>)}
+        {TABS.map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{id === 'inbox' && activity.length + notices.length ? ` (${activity.length + notices.length})` : ''}</button>)}
         {themeButton}
         <button onClick={onLogout}>Log out</button>
       </nav>

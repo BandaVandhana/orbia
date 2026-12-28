@@ -35,6 +35,31 @@ def register(app, db, current_user):
         memory_id = db.Column(db.ForeignKey("memory.id"), primary_key=True)
         day = db.Column(db.Date, nullable=False)
 
+    class Notice(db.Model):
+        id = db.Column(db.Integer, primary_key=True)
+        user_id = db.Column(db.ForeignKey("user.id"), nullable=False, index=True)
+        text = db.Column(db.String(200), nullable=False)
+
+    def notify(user_id, text):  # saved with the caller's commit
+        db.session.add(Notice(user_id=user_id, text=text[:200]))
+
+    app.extensions["notify"] = notify
+
+    def notices_for(user):
+        rows = Notice.query.filter_by(user_id=user.id).order_by(Notice.id.desc()).limit(30)
+        return jsonify({"notices": [{"id": n.id, "text": n.text} for n in rows]})
+
+    @app.get("/api/notices")
+    def notices():
+        return notices_for(me())
+
+    @app.post("/api/notices/clear")
+    def clear_notices():
+        user = me()
+        Notice.query.filter_by(user_id=user.id).delete()
+        db.session.commit()
+        return notices_for(user)
+
     @event.listens_for(Thought, "before_delete")
     def drop_replies(mapper, connection, thought):
         for model in (Reaction, Comment):
@@ -141,6 +166,8 @@ def register(app, db, current_user):
             if not text:
                 return jsonify({"error": "Write a comment first."}), 400
             db.session.add(Comment(thought_id=thought.id, user_id=viewer.id, text=text))
+            if thought.user_id != viewer.id:
+                notify(thought.user_id, f"{viewer.name} commented on your thought.")
         else:
             abort(400)
         db.session.commit()

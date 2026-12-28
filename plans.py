@@ -222,6 +222,8 @@ def register(app, db, current_user):
             join.status = "attended"
             app.extensions["remember"](user, plan)
         elif action == "cancel" and own:
+            for other in plan.joins:
+                app.extensions["notify"](other.user_id, f"Cancelled: {plan.title}. Please don't travel to it.")
             db.session.delete(plan)
         elif action == "report" and not own:
             db.session.add(Report(reporter_id=user.id, reported_id=plan.host_id, plan_title=plan.title))
@@ -244,6 +246,7 @@ def register(app, db, current_user):
                 return jsonify({"error": "This plan is full."}), 409
             join.status = "approved"
         elif action == "decline":
+            app.extensions["notify"](join.user_id, f"The host couldn't add you to {plan.title}.")
             db.session.delete(join)
         else:
             abort(400)
