@@ -18,7 +18,7 @@ async function api(path, options = {}) {
 
 function App() {
   const [session, setSession] = useState(null)
-  const [screen, setScreen] = useState('story')
+  const [screen, setScreen] = useState('loading')
   const [selected, setSelected] = useState([])
   const [error, setError] = useState('')
   const [mode, setMode] = useState(() => localStorage.getItem('mode') || 'light')
@@ -35,8 +35,11 @@ function App() {
     api('/me').then((data) => {
       setSession(data)
       setSelected(data.interests || [])
-      if (data.user) setScreen('home')
-    }).catch(() => setError('Could not connect to the ORBIA server.'))
+      setScreen(data.user ? 'home' : 'story')
+    }).catch(() => {
+      setError('Could not connect to the ORBIA server.')
+      setScreen('story')
+    })
   }, [])
 
   async function submitAuth(type, event) {
@@ -86,6 +89,10 @@ function App() {
     setSession(data)
     setSelected([])
     setScreen('story')
+  }
+
+  if (screen === 'loading') {
+    return <main className="auth" role="status"><p style={{ textAlign: 'center', marginTop: '30vh' }}>Opening ORBIA…</p></main>
   }
 
   if (screen === 'story') {
