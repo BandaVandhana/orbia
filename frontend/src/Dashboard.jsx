@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
+import Corner from './Corner.jsx'
 import People from './People.jsx'
 import { call } from './social.js'
 import PlanMap, { AREAS } from './PlanMap.jsx'
@@ -25,7 +26,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   }, [])
 
   async function restyle(body) {
-    try { setStyle(await call('/style', body, session.csrf)) } catch (e) { setToast(e.message) }
+    try { const r = await call('/style', body, session.csrf); setStyle({ ...r, v: Date.now() }) } catch (e) { setToast(e.message) }
   }
 
   function pickImage(kind, input) {
@@ -38,7 +39,13 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     reader.readAsDataURL(file)
   }
   const [tab, setTab] = useState('home')
-  useEffect(() => { if (tab === 'corner') call('/style').then(setStyle).catch((e) => setToast(e.message)) }, [tab])
+  useEffect(() => { call('/style').then((r) => setStyle({ ...r, v: Date.now() })).catch((e) => setToast(e.message)) }, [tab])
+
+  // Your chosen theme colours the whole app, not just the Corner.
+  useEffect(() => {
+    document.documentElement.dataset.look = style.theme
+    return () => { delete document.documentElement.dataset.look }
+  }, [style.theme])
   const [filter, setFilter] = useState('All')
   const [area, setArea] = useState('All areas')
   const [soon, setSoon] = useState(false)
@@ -193,7 +200,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   })
 
   return (
-    <main style={data.color ? { '--acc': data.color, '--on': '#fff' } : undefined}>
+    <main>
       {(error || problem) && <p className="error">{error || problem}</p>}
 
       {tab === 'home' && (
@@ -257,66 +264,12 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       )}
 
       {tab === 'corner' && (
-        <>
-          <div className={`cover theme-${style.theme}`}>
-            {style.cover && <img className="banner" src={`/api/people/${style.id}/cover?v=${Date.now()}`} alt="Your cover" />}
-            {style.avatar && <img className="avatar" src={`/api/people/${style.id}/avatar?v=${Date.now()}`} alt="You" />}
-            <h1>{session.name}</h1><p>{data.bio || 'Add a line about you.'}</p>
-          </div>
-          <div className="row">
-            {[['avatar', 'Profile picture'], ['cover', 'Cover image']].map(([kind, label]) => (
-              <span key={kind}>
-                <label>{label}<input type="file" accept="image/*" onChange={(e) => pickImage(kind, e.target)} /></label>
-                {style[kind] && <button className="text" onClick={() => restyle({ kind, image: '' })}>Remove</button>}
-              </span>
-            ))}
-          </div>
-          <label>Layout<select value={style.layout} onChange={(e) => restyle({ layout: e.target.value })}>{['stack', 'grid', 'journal'].map((x) => <option key={x}>{x}</option>)}</select></label>
-          <label>Theme<select value={style.theme} onChange={(e) => restyle({ theme: e.target.value })}>{['sage', 'lavender', 'peach', 'sky'].map((x) => <option key={x}>{x}</option>)}</select></label>
-          <button onClick={() => { setPerson(style.id); setTab('people'); window.scrollTo(0, 0) }}>View my corner, comments and reactions</button>
-          <form className="row" onSubmit={(e) => { e.preventDefault(); save('bio', { text: e.currentTarget.bio.value }, 'Intro saved') }}>
-            <input name="bio" defaultValue={data.bio} key={data.bio} placeholder="About you" aria-label="About you" />
-            <button>Save intro</button>
-          </form>
-          <div className="row">
-            <label className="row">Accent <input type="color" key={data.color} defaultValue={data.color || '#4a7262'} onBlur={(e) => save('color', { text: e.target.value }, 'Colour saved')} /></label>
-            <button onClick={() => save('color', { text: '' })}>Default colour</button>
-            <button onClick={() => save('found', { value: !data.found })}>Discoverable: {data.found ? 'on' : 'off'}</button>
-          </div>
-          <h2>Interests</h2>
-          {chips}
-          <h2>Thoughts</h2>
-          <form onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; if (await save('thought', Object.fromEntries(new FormData(form)), 'Thought saved')) form.reset() }}>
-            <textarea name="text" placeholder="Write something" aria-label="Thought" />
-            <select name="vis" aria-label="Who can see this"><option>Only me</option><option>My communities</option><option>Public</option></select>
-            <button className="go">Save thought</button>
-          </form>
-          <div className={`layout-${style.layout}`}><div className="posts">
-          {data.posts.map((p) => <div className="card" key={p.id}><p>{p.text}</p><small>{p.vis}</small> <button onClick={() => save('delete-thought', { id: p.id })}>Delete</button></div>)}
-          </div></div>
-          <h2>Timeline</h2>
-          <ul className="timeline">
-            {data.mem.map((m) => <li key={m.id}><small>{style.dates[m.id] ? new Date(`${style.dates[m.id]}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Earlier'}</small><br />{m.title}</li>)}
-          </ul>
-          <h2>Memories</h2>
-          {!data.mem.length && <p>Attend a plan and your first memory appears here.</p>}
-          {data.mem.map((m) => (
-            <form className="card" key={m.id} style={{ '--c': COLORS[m.t] }} onSubmit={(e) => { e.preventDefault(); save('memory', { id: m.id, text: e.currentTarget.note.value }, 'Memory saved') }}>
-              <h3>{m.title}</h3>
-              <div className="row">
-                {(m.photos || []).map((photo) => (
-                  <span key={photo}>
-                    <img src={`/api/photos/${photo}`} alt={`From ${m.title}`} style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 12, display: 'block' }} />
-                    <button type="button" className="text" onClick={() => save('delete-photo', { id: photo })}>Remove</button>
-                  </span>
-                ))}
-              </div>
-              <label>Add a photo<input type="file" accept="image/*" onChange={(e) => addPhoto(m.id, e.target)} /></label>
-              <textarea name="note" defaultValue={m.note} placeholder="What do you want to remember?" aria-label={`Note for ${m.title}`} />
-              <small>Only me</small><button>Save memory</button>
-            </form>
-          ))}
-        </>
+        <Corner
+          session={session} data={data} style={style} chips={chips} save={save} restyle={restyle}
+          pickImage={pickImage} addPhoto={addPhoto} csrf={session.csrf} setStyle={setStyle} toast={setToast}
+          reload={() => api('/corner')}
+          onPreview={() => { setPerson(style.id); setTab('people'); window.scrollTo(0, 0) }}
+        />
       )}
 
       {tab === 'people' && <People csrf={session.csrf} openId={person} onOpen={setPerson} />}

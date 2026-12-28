@@ -60,6 +60,56 @@ def register(app, db, current_user):
         db.session.commit()
         return notices_for(user)
 
+    class MemoryShare(db.Model):  # no row means "Only me"
+        memory_id = db.Column(db.ForeignKey("memory.id"), primary_key=True)
+        vis = db.Column(db.String(20), nullable=False)
+
+    Photo = models["Photo"]
+
+    def can_see_memory(memory, viewer):
+        if memory.user_id == viewer.id:
+            return True
+        share = db.session.get(MemoryShare, memory.id)
+        if not share:
+            return False
+        return share.vis == "Public" or bool(groups(viewer.id) & groups(memory.user_id))
+
+    def shared_memories(user_id, viewer):
+        return [{"id": m.id, "title": m.title, "note": m.note,
+                 "photos": [p.id for p in Photo.query.filter_by(memory_id=m.id)]}
+                for m in Memory.query.filter_by(user_id=user_id).order_by(Memory.id.desc())
+                if db.session.get(MemoryShare, m.id) and can_see_memory(m, viewer)]
+
+    @app.post("/api/memories/<int:memory_id>/<any(share, delete):action>")
+    def memory_action(memory_id, action):
+        user = me()
+        memory = db.session.get(Memory, memory_id)
+        if not memory or memory.user_id != user.id:
+            abort(404)
+        if action == "delete":
+            for model in (Photo, MemoryShare, MemoryDate):
+                model.query.filter_by(memory_id=memory.id).delete()
+            db.session.delete(memory)
+        else:
+            vis = request.get_json().get("vis")
+            MemoryShare.query.filter_by(memory_id=memory.id).delete()
+            if vis in ("My communities", "Public"):
+                db.session.add(MemoryShare(memory_id=memory.id, vis=vis))
+            elif vis != "Only me":
+                abort(400)
+        db.session.commit()
+        return my_style(user)
+
+    @app.get("/api/people/<int:user_id>/photos/<int:photo_id>")
+    def shared_photo(user_id, photo_id):
+        viewer = me()
+        visible_owner(user_id, viewer)
+        photo = db.session.get(Photo, photo_id)
+        memory = db.session.get(Memory, photo.memory_id) if photo else None
+        if not memory or memory.user_id != user_id or not can_see_memory(memory, viewer):
+            abort(404)
+        return Response(photo.data, mimetype="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
     @event.listens_for(Thought, "before_delete")
     def drop_replies(mapper, connection, thought):
         for model in (Reaction, Comment):
@@ -124,7 +174,7 @@ def register(app, db, current_user):
             posts.append(post)
         return jsonify({"id": owner.id, "name": owner.name, "own": own,
                         "bio": corner.bio if corner else "", "interests": [i.name for i in owner.interests],
-                        "posts": posts, **style_of(user_id)})
+                        "posts": posts, "memories": shared_memories(user_id, viewer), **style_of(user_id)})
 
     @app.get("/api/people")
     def people():
@@ -191,7 +241,9 @@ def register(app, db, current_user):
     def my_style(user):
         dates = {d.memory_id: d.day.isoformat() for d in MemoryDate.query.join(
             Memory, Memory.id == MemoryDate.memory_id).filter(Memory.user_id == user.id)}
-        return jsonify({"id": user.id, "dates": dates, **style_of(user.id)})
+        shares = {s.memory_id: s.vis for s in MemoryShare.query.join(
+            Memory, Memory.id == MemoryShare.memory_id).filter(Memory.user_id == user.id)}
+        return jsonify({"id": user.id, "dates": dates, "shares": shares, **style_of(user.id)})
 
     @app.get("/api/style")
     def get_style():

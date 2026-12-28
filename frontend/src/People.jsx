@@ -51,7 +51,14 @@ export default function People({ csrf, openId, onOpen }) {
         <small>{corner.interests.join(' · ')}</small>
       </div>
       {message && <p className="error">{message}</p>}
-      {!corner.posts.length && <p>Nothing shared with you yet.</p>}
+      {!corner.posts.length && !corner.memories.length && <p>Nothing shared with you yet.</p>}
+      {!corner.own && corner.memories.map((m) => (
+        <div className="card" key={`m${m.id}`}>
+          <h3>{m.title}</h3>
+          <div className="row">{m.photos.map((id) => <img className="photo" key={id} src={`/api/people/${corner.id}/photos/${id}`} alt={`From ${m.title}`} />)}</div>
+          <p>{m.note}</p>
+        </div>
+      ))}
       <div className="posts">
         {corner.posts.map((post) => (
           <div className="card" key={post.id}>

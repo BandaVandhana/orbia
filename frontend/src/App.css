@@ -35,3 +35,21 @@ nav button { border-color: transparent; font-size: .85rem; padding: 8px 11px; }
 .layout-journal .posts .card:nth-child(even) { rotate: .6deg; }
 .timeline { list-style: none; padding: 0 0 0 18px; border-left: 3px solid var(--line); }
 .timeline li { margin-bottom: 14px; }
+:root[data-theme='light'][data-look='lavender'] { --bg: #eae6f0; --card: #f2eff6; --line: #d5cee2; --acc: #6d5a9c; --tint: #ddd3ee; --on: #fff; }
+:root[data-theme='dark'][data-look='lavender'] { --bg: #201d2a; --card: #2b2738; --line: #413a55; --acc: #c2b2ea; --tint: #3a3152; --on: #161a1e; }
+:root[data-theme='light'][data-look='peach'] { --bg: #f0e6df; --card: #f7efe9; --line: #e3d0c4; --acc: #9c5a3f; --tint: #f4d7c6; --on: #fff; }
+:root[data-theme='dark'][data-look='peach'] { --bg: #261e1b; --card: #342925; --line: #4d3b34; --acc: #eeb598; --tint: #4a3128; --on: #161a1e; }
+:root[data-theme='light'][data-look='sky'] { --bg: #e2e9ee; --card: #ecf2f6; --line: #c9d6e0; --acc: #3f6887; --tint: #cfe0ee; --on: #fff; }
+:root[data-theme='dark'][data-look='sky'] { --bg: #1a2127; --card: #242d35; --line: #35434f; --acc: #a6cae6; --tint: #263a4c; --on: #161a1e; }
+.hero-card { border-radius: 24px; overflow: hidden; background: var(--card); border: 1px solid var(--line); }
+.hero-art { height: 150px; background: linear-gradient(135deg, color-mix(in srgb, var(--acc) 35%, var(--card)), var(--tint)); background-size: cover; background-position: center; }
+.hero-body { padding: 0 18px 16px; }
+.who { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.who h1 { margin: 0; }
+.head { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--tint); border: 2px solid var(--acc); cursor: pointer; font-size: 1.8rem; }
+.head img { width: 100%; height: 100%; object-fit: cover; }
+.hidden-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 400; }
+.photo { width: 120px; height: 120px; object-fit: cover; border-radius: 12px; display: block; }
+details.card summary { cursor: pointer; font-weight: 600; }
+.hidden-file:focus-visible + * { outline: 3px solid var(--acc); }
