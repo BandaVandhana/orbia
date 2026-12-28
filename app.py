@@ -17,6 +17,7 @@ app.config.update(
     SQLALCHEMY_DATABASE_URI=os.environ.get("DATABASE_URL", "sqlite:///orbia.db"),
     SESSION_COOKIE_SAMESITE="Lax",
 )
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 db = SQLAlchemy(app)
 PRESETS = ["Photography", "Books", "Board games", "Art", "Nature", "Food"]
 FRONTEND_DIST = os.path.join(app.root_path, "frontend", "dist")
