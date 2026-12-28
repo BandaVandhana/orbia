@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
+import People from './People.jsx'
+import { call } from './social.js'
 import PlanMap, { AREAS } from './PlanMap.jsx'
 
 const showWhen = (value) => (/^\d{4}-/.test(value) ? new Date(value).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : value)
@@ -7,11 +9,28 @@ const showWhen = (value) => (/^\d{4}-/.test(value) ? new Date(value).toLocaleStr
 const COLORS = { Photography: '#d99aa8', Books: '#a99bd1', 'Board games': '#e0b182', Art: '#d9a0c0', Nature: '#8fbc9f', Food: '#d8c27e' }
 const CIRCLES = { Photography: 'Slow Shutter Circle', Books: 'Quiet Pages', 'Board games': 'Table for Six', Art: 'Sketch Together', Nature: 'Green Mornings', Food: 'Shared Plates' }
 const EMPTY = { bio: '', color: '', joined: [], posts: [], mem: [], found: false }
-const TABS = [['home', 'Discover'], ['plans', 'Plans'], ['host', 'Host'], ['inbox', 'Activity'], ['corner', 'Corner']]
+const TABS = [['home', 'Discover'], ['plans', 'Plans'], ['host', 'Host'], ['people', 'People'], ['inbox', 'Activity'], ['corner', 'Corner']]
 
 export default function Dashboard({ session, tags, onTags, onLogout, themeButton, error }) {
   const [data, setData] = useState(EMPTY)
+  const [style, setStyle] = useState({ layout: 'stack', theme: 'sage', dates: {} })
+  const [person, setPerson] = useState(null)
+
+  async function restyle(body) {
+    try { setStyle(await call('/style', body, session.csrf)) } catch (e) { setToast(e.message) }
+  }
+
+  function pickImage(kind, input) {
+    const file = input.files[0]
+    input.value = ''
+    if (!file) return
+    if (file.size > 5_000_000) { setToast('Use a photo under 5 MB.'); return }
+    const reader = new FileReader()
+    reader.onload = () => restyle({ kind, image: reader.result })
+    reader.readAsDataURL(file)
+  }
   const [tab, setTab] = useState('home')
+  useEffect(() => { if (tab === 'corner') call('/style').then(setStyle).catch((e) => setToast(e.message)) }, [tab])
   const [filter, setFilter] = useState('All')
   const [area, setArea] = useState('All areas')
   const [soon, setSoon] = useState(false)
@@ -229,7 +248,22 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
       {tab === 'corner' && (
         <>
-          <div className="cover"><h1>{session.name}</h1><p>{data.bio || 'Add a line about you.'}</p></div>
+          <div className={`cover theme-${style.theme}`}>
+            {style.cover && <img className="banner" src={`/api/people/${style.id}/cover?v=${Date.now()}`} alt="Your cover" />}
+            {style.avatar && <img className="avatar" src={`/api/people/${style.id}/avatar?v=${Date.now()}`} alt="You" />}
+            <h1>{session.name}</h1><p>{data.bio || 'Add a line about you.'}</p>
+          </div>
+          <div className="row">
+            {[['avatar', 'Profile picture'], ['cover', 'Cover image']].map(([kind, label]) => (
+              <span key={kind}>
+                <label>{label}<input type="file" accept="image/*" onChange={(e) => pickImage(kind, e.target)} /></label>
+                {style[kind] && <button className="text" onClick={() => restyle({ kind, image: '' })}>Remove</button>}
+              </span>
+            ))}
+          </div>
+          <label>Layout<select value={style.layout} onChange={(e) => restyle({ layout: e.target.value })}>{['stack', 'grid', 'journal'].map((x) => <option key={x}>{x}</option>)}</select></label>
+          <label>Theme<select value={style.theme} onChange={(e) => restyle({ theme: e.target.value })}>{['sage', 'lavender', 'peach', 'sky'].map((x) => <option key={x}>{x}</option>)}</select></label>
+          <button onClick={() => { setPerson(style.id); setTab('people'); window.scrollTo(0, 0) }}>View my corner, comments and reactions</button>
           <form className="row" onSubmit={(e) => { e.preventDefault(); save('bio', { text: e.currentTarget.bio.value }, 'Intro saved') }}>
             <input name="bio" defaultValue={data.bio} key={data.bio} placeholder="About you" aria-label="About you" />
             <button>Save intro</button>
@@ -247,7 +281,13 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
             <select name="vis" aria-label="Who can see this"><option>Only me</option><option>My communities</option><option>Public</option></select>
             <button className="go">Save thought</button>
           </form>
+          <div className={`layout-${style.layout}`}><div className="posts">
           {data.posts.map((p) => <div className="card" key={p.id}><p>{p.text}</p><small>{p.vis}</small> <button onClick={() => save('delete-thought', { id: p.id })}>Delete</button></div>)}
+          </div></div>
+          <h2>Timeline</h2>
+          <ul className="timeline">
+            {data.mem.map((m) => <li key={m.id}><small>{style.dates[m.id] ? new Date(`${style.dates[m.id]}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Earlier'}</small><br />{m.title}</li>)}
+          </ul>
           <h2>Memories</h2>
           {!data.mem.length && <p>Attend a plan and your first memory appears here.</p>}
           {data.mem.map((m) => (
@@ -268,6 +308,8 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
           ))}
         </>
       )}
+
+      {tab === 'people' && <People csrf={session.csrf} openId={person} onOpen={setPerson} />}
 
       {toast && <div className="toast" role="status">{toast}</div>}
       <nav>

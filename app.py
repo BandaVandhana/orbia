@@ -10,6 +10,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from corner import register as register_corner
 from plans import register as register_plans
+from social import register as register_social
 
 app = Flask(__name__)
 app.config.update(
@@ -219,6 +220,7 @@ def frontend(path):
 app.extensions["user_model"] = User
 register_plans(app, db, current_user)
 register_corner(app, db, current_user)
+register_social(app, db, current_user)
 
 with app.app_context():
     db.create_all()
