@@ -19,7 +19,9 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
   return (
     <div className={`layout-${style.layout}`}>
       <div className="hero-card">
-        <div className="hero-art" style={style.cover ? { backgroundImage: `url(${image('cover')})` } : undefined} />
+        <div className="hero-art" style={style.cover ? { backgroundImage: `url(${image('cover')})` } : undefined}>
+          <label className="cover-edit" title={style.cover ? 'Change cover' : 'Add cover'}>{picker('cover')}<span>✏️</span></label>
+        </div>
         <div className="hero-body">
           <div className="who">
             <h1>{session.name}</h1>
@@ -30,7 +32,6 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
           </div>
           <p>{data.bio || 'Add a line about you.'}</p>
           <div className="row">
-            <label>{picker('cover')}<span className="pill">{style.cover ? 'Change cover' : 'Add cover'}</span></label>
             {style.cover && <button onClick={() => restyle({ kind: 'cover', image: '' })}>Remove cover</button>}
             {style.avatar && <button onClick={() => restyle({ kind: 'avatar', image: '' })}>Remove profile picture</button>}
           </div>
