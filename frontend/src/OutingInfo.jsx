@@ -1,0 +1,48 @@
+export default function OutingInfo({ plan, info, onAct, onVisit }) {
+  if (!info) return null
+  const { host } = info
+  const ask = (action) => (e) => {
+    e.preventDefault()
+    onAct(plan.id, action, Object.fromEntries(new FormData(e.currentTarget)))
+  }
+  return (
+    <div>
+      {info.about && <p>{info.about}</p>}
+      <p><small>{[info.cost, plan.status !== 'attended' && `${info.spots} spots left`, info.weekly && 'Every week', info.access].filter(Boolean).join(' · ')}</small></p>
+      {!plan.own && (
+        <details>
+          <summary>About the host, {host.name}</summary>
+          <p>{host.bio || 'No public bio.'}<br /><small>{host.interests.join(' · ')} · {host.hosting} plans listed</small></p>
+          {host.visitable && <button onClick={() => onVisit(host.id)}>Visit corner</button>}
+        </details>
+      )}
+      {info.people.length > 0 && (
+        <details>
+          <summary>Who’s going ({info.people.length})</summary>
+          {info.people.map((p) => (
+            <div className="row" key={p.id}>
+              {p.visitable ? <button className="text" onClick={() => onVisit(p.id)}>{p.name}</button> : <span>{p.name}</span>}
+              {'present' in p && <small>{p.present ? 'Attended' : 'Didn’t make it'}</small>}
+              {plan.own && info.started && (
+                <>
+                  <button onClick={() => onAct(plan.id, 'attendance', { user: p.id, present: true })}>Came</button>
+                  <button onClick={() => onAct(plan.id, 'attendance', { user: p.id, present: false })}>No-show</button>
+                </>
+              )}
+            </div>
+          ))}
+        </details>
+      )}
+      {plan.own && info.weekly && <button onClick={() => onAct(plan.id, 'stop-weekly', {})}>Stop weekly repeat</button>}
+      {(plan.own || plan.status === 'pending' || plan.status === 'approved') && (
+        <details>
+          <summary>{plan.own ? 'Cancel this plan' : 'Can’t make it?'}</summary>
+          <form className="row" onSubmit={ask(plan.own ? 'cancel' : 'leave')}>
+            <input name="reason" maxLength={100} placeholder="Reason (optional)" aria-label="Reason" />
+            <button>{plan.own ? 'Confirm cancellation' : 'Leave plan'}</button>
+          </form>
+        </details>
+      )}
+    </div>
+  )
+}

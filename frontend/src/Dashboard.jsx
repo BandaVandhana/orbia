@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
+import OutingInfo from './OutingInfo.jsx'
+import { PLACES } from './places.js'
 import Communities from './Communities.jsx'
 import Corner from './Corner.jsx'
 import People from './People.jsx'
@@ -17,6 +19,28 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const [data, setData] = useState(EMPTY)
   const [style, setStyle] = useState({ layout: 'stack', theme: 'sage', dates: {} })
   const [person, setPerson] = useState(null)
+  const [extras, setExtras] = useState({})
+  const [venue, setVenue] = useState({ area: 'Central Bengaluru', where: '' })
+
+  const loadExtras = () => call('/outings').then((r) => setExtras(r.extras)).catch(() => {})
+  async function outingAct(id, action, body) {
+    try {
+      setExtras((await call(`/outings/${id}/${action}`, body, session.csrf)).extras)
+      await api('/plans')
+      setToast('Done')
+    } catch (e) { setToast(e.message) }
+  }
+  async function host(event) {
+    event.preventDefault()
+    const fields = Object.fromEntries(new FormData(event.currentTarget))
+    try {
+      const result = await call('/plans', fields, session.csrf)
+      const mine = result.plans.find((p) => p.own && p.title === fields.title.trim())
+      await call(`/outings/${mine.id}/details`, fields, session.csrf)
+      await api('/plans'); await loadExtras()
+      setToast('Plan published'); setFilter('All'); setTab('plans')
+    } catch (e) { setToast(e.message) }
+  }
   const [notices, setNotices] = useState([])
 
   useEffect(() => {
@@ -91,7 +115,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     if (ok && message) setToast(message)
     return ok
   }
-  const go = (name) => { setTab(name); window.scrollTo(0, 0); api('/plans') }
+  const go = (name) => { setTab(name); window.scrollTo(0, 0); api('/plans'); loadExtras() }
   const act = async (path, message) => { if (await api(path, {})) setToast(message) }
   const interests = [...new Set([...Object.keys(COLORS), ...tags])]
   const likes = (t) => !tags.length || tags.includes(t)
@@ -127,6 +151,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     return (
       <div className="card" key={p.id} style={{ '--c': COLORS[p.t] }}>
         <h3>{p.title}</h3>
+        <OutingInfo plan={p} info={extras[p.id]} onAct={outingAct} onVisit={(id) => { setPerson(id); setTab('people'); window.scrollTo(0, 0) }} />
         <p>{showWhen(p.when)}{p.area ? ` · ${p.area}` : ''}<br />{p.where || 'Exact spot shown after approval'}</p>
         <small>{p.t} · up to {p.size} people · hosted by {p.own ? 'you' : p.host}</small>
         {(p.updates || []).map((text, i) => <p key={i}><b>Update:</b> {text}</p>)}
@@ -138,7 +163,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
               if (await api(`/plans/${p.id}/edit`, Object.fromEntries(new FormData(e.currentTarget)))) setToast('Plan updated')
             }}>
               <input name="when" type="datetime-local" defaultValue={p.when} aria-label="New day and time" />
-              <input name="where" defaultValue={p.where} maxLength={120} aria-label="New meeting place" />
+                <input name="where" defaultValue={p.where} maxLength={120} aria-label="New meeting place" />
               <button>Save changes</button>
             </form>
           </details>
@@ -154,14 +179,12 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
                 </span>
               ) : <small key={r.id}>{r.name} is going</small>))}
               <button onClick={() => act(`/plans/${p.id}/repeat`, 'Added for next week')}>Repeat next week</button>
-              <button onClick={() => act(`/plans/${p.id}/cancel`, 'Plan cancelled')}>Cancel plan</button>
             </>
           ) : (
             <>
               {!state && <button className="go" onClick={() => act(`/plans/${p.id}/join`, 'Request sent')}>Request to join</button>}
               {state === 'pending' && <small>Waiting for the host</small>}
               {state === 'approved' && <button className="go" onClick={() => attended(p)}>I attended</button>}
-              {(state === 'pending' || state === 'approved') && <button onClick={() => act(`/plans/${p.id}/leave`, 'You left the plan')}>Leave</button>}
               {state === 'attended' && <small>Attended</small>}
               <button onClick={() => act(`/plans/${p.id}/report`, `${p.host} reported and blocked`)}>Report and block host</button>
             </>
@@ -178,6 +201,23 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       && (area === 'All areas' || p.area === area)
       && (!soon || (ahead > 0 && ahead < 7 * 86400000))
   })
+
+  useEffect(() => { loadExtras() }, [server])
+
+  // Recommendations: shared interests first, then areas you already go to, then timing.
+  const myAreas = server.plans.filter((p) => p.own || p.status).map((p) => p.area)
+  const picks = server.plans
+    .filter((p) => !p.own && !p.status && new Date(p.when) > Date.now())
+    .map((p) => {
+      const why = []
+      if (tags.includes(p.t)) why.push(`you like ${p.t}`)
+      if (data.joined.includes(p.t) || data.joined.includes(CIRCLES[p.t])) why.push('it’s from your community')
+      if (p.area && myAreas.includes(p.area)) why.push(`you go to ${p.area}`)
+      return { p, why, score: why.length * 2 + (new Date(p.when) - Date.now() < 7 * 86400000 ? 1 : 0) }
+    })
+    .filter((x) => x.why.length)
+    .sort((x, y) => y.score - x.score)
+    .slice(0, 3)
 
   const chips = (
     <>
@@ -207,7 +247,20 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'home' && (
         <>
           <h1>Hi, {session.name}</h1>
-          {suggestion && <><h2>A plan you might like</h2>{planCard(suggestion)}</>}
+          {picks.length > 0 && <h2>Picked for you</h2>}
+          {picks.map(({ p, why }) => <div key={p.id}><small>Because {why.join(' and ')}</small>{planCard(p)}</div>)}
+          <h2>Places to explore</h2>
+          {Object.entries(PLACES).map(([area, list]) => (
+            <details className="card" key={area}>
+              <summary>{area}</summary>
+              {list.map(([name, ideas]) => (
+                <div className="row" key={name}>
+                  <span><b>{name}</b><br /><small>{ideas}</small></span>
+                  <button onClick={() => { setVenue({ area, where: name }); setTab('host'); window.scrollTo(0, 0) }}>Host here</button>
+                </div>
+              ))}
+            </details>
+          ))}
           <h2>Communities for you</h2>
           {interests.filter(likes).map((t) => {
             const name = CIRCLES[t] || `${t} Circle`
@@ -237,16 +290,17 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'host' && (
         <>
           <h1>Host a plan</h1>
-          <form onSubmit={async (e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            if (await api('/plans', Object.fromEntries(new FormData(form)))) { setToast('Plan published'); setFilter('All'); setTab('plans') }
-          }}>
+          <form onSubmit={host}>
             <input name="title" placeholder="Title" aria-label="Title" required />
             <select name="t" aria-label="Interest">{interests.map((t) => <option key={t}>{t}</option>)}</select>
             <input name="when" type="datetime-local" aria-label="Day and time" required />
-            <select name="area" aria-label="Area">{AREAS.map((a) => <option key={a}>{a}</option>)}</select>
-            <input name="where" placeholder="Public meeting place (no home addresses)" aria-label="Meeting place" required />
+            <select name="area" aria-label="Area" value={venue.area} onChange={(e) => setVenue({ area: e.target.value, where: '' })}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select>
+            <input name="where" value={venue.where} onChange={(e) => setVenue({ ...venue, where: e.target.value })} list="venues" placeholder="Public meeting place (no home addresses)" aria-label="Meeting place" required />
+            <datalist id="venues">{(PLACES[venue.area] || []).map(([name]) => <option key={name} value={name} />)}</datalist>
+            <textarea name="about" maxLength={600} placeholder="What will you do, and who might enjoy it?" aria-label="Description" />
+            <input name="cost" maxLength={40} placeholder="Cost (leave blank if free)" aria-label="Cost" />
+            <input name="access" maxLength={200} placeholder="Accessibility or what to bring" aria-label="Accessibility" />
+            <label className="row"><input type="checkbox" name="weekly" style={{ width: 'auto' }} /> Repeat every week</label>
             <select name="size" aria-label="Group size" defaultValue="6"><option>4</option><option>6</option><option>10</option></select>
             <button className="go">Publish plan</button>
           </form>
