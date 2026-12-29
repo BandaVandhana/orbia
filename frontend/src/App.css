@@ -67,3 +67,8 @@ button.bio-edit:hover, button.bio-edit:focus-visible { border-color: var(--acc);
 .bio-edit small { visibility: hidden; color: var(--acc); }
 .bio-edit:hover small, .bio-edit:focus-visible small { visibility: visible; }
 @media (hover: none) { .bio-edit small { visibility: visible; } }
+@media (max-width: 600px) {
+  nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  nav button { padding: 7px 2px; font-size: .75rem; white-space: nowrap; }
+  main { padding-bottom: 130px; }
+}
