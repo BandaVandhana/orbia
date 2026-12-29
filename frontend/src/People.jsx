@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { call } from './social.js'
+import Connections from './Connections.jsx'
 
 export default function People({ csrf, openId, onOpen }) {
-  const [people, setPeople] = useState(null)
   const [corner, setCorner] = useState(null)
   const [message, setMessage] = useState('')
 
@@ -10,8 +10,7 @@ export default function People({ csrf, openId, onOpen }) {
     try {
       const result = await call(path, body, csrf)
       setMessage('')
-      if (result.people) setPeople(result.people)
-      else if (result.posts) setCorner(result)
+      if (result.posts) setCorner(result)
       return true
     } catch (e) {
       setMessage(e.message)
@@ -19,25 +18,9 @@ export default function People({ csrf, openId, onOpen }) {
     }
   }, [csrf])
 
-  useEffect(() => { setCorner(null); run(openId ? `/people/${openId}` : '/people') }, [openId, run])
+  useEffect(() => { setCorner(null); if (openId) run(`/people/${openId}`) }, [openId, run])
 
-  if (!openId) {
-    return (
-      <>
-        <h1>People</h1>
-        {message && <p className="error">{message}</p>}
-        {people && !people.length && <p>No public corners yet. Turn on “Discoverable” in your Corner to be the first.</p>}
-        {people?.map((p) => (
-          <div className="card row" key={p.id}>
-            {p.avatar && <img className="avatar small" src={`/api/people/${p.id}/avatar`} alt="" />}
-            <b>{p.name}</b>
-            <small>{p.shared.length ? `Also in ${p.shared.join(', ')}` : ''}</small>
-            <button onClick={() => onOpen(p.id)}>Visit corner</button>
-          </div>
-        ))}
-      </>
-    )
-  }
+  if (!openId) return <Connections csrf={csrf} onVisit={onOpen} />
 
   if (!corner) return <p>{message || 'Loading…'}</p>
   return (
