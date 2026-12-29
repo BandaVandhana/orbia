@@ -8,6 +8,7 @@ export default function OutingInfo({ plan, info, onAct, onVisit }) {
   return (
     <div>
       {info.about && <p>{info.about}</p>}
+      {info.pin && <p><a href={`https://www.openstreetmap.org/?mlat=${info.pin[0]}&mlon=${info.pin[1]}#map=18/${info.pin[0]}/${info.pin[1]}`} target="_blank" rel="noreferrer">📍 Open the exact meeting spot</a></p>}
       <p><small>{[info.cost, plan.status !== 'attended' && `${info.spots} spots left`, info.weekly && 'Every week', info.access].filter(Boolean).join(' · ')}</small></p>
       {!plan.own && (
         <details>

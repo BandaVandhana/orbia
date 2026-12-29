@@ -15,6 +15,12 @@ def register(app, db, current_user):
         access = db.Column(db.String(200), nullable=False, default="")
         weekly = db.Column(db.Boolean, nullable=False, default=False)
 
+    class PlanPin(db.Model):
+        plan_id = db.Column(db.Integer, primary_key=True)
+        lat = db.Column(db.Float, nullable=False)
+        lng = db.Column(db.Float, nullable=False)
+        place = db.Column(db.String(120), nullable=False)  # hides the pin if the meeting place changes
+
     class Attendance(db.Model):
         plan_id = db.Column(db.Integer, primary_key=True)
         user_id = db.Column(db.Integer, primary_key=True)
@@ -51,6 +57,9 @@ def register(app, db, current_user):
                            size=plan.size, place=PlanArea(area=plan.place.area) if plan.place else None)
                 db.session.add(new)
                 db.session.flush()
+            pin = db.session.get(PlanPin, plan.id)
+            if pin:
+                db.session.merge(PlanPin(plan_id=new.id, lat=pin.lat, lng=pin.lng, place=pin.place))
             db.session.merge(OutingDetail(plan_id=new.id, about=detail.about, cost=detail.cost,
                                           access=detail.access, weekly=True))
             detail.weekly = False
@@ -82,9 +91,11 @@ def register(app, db, current_user):
                             entry["present"] = mark.present
                         people.append(entry)
             open_profile = bool(corner and corner.found)
+            pin = db.session.get(PlanPin, plan.id) if member else None  # host and approved only
             result[plan.id] = {
                 "about": detail.about if detail else "", "cost": detail.cost if detail else "",
                 "access": detail.access if detail else "", "weekly": bool(detail and detail.weekly),
+                "pin": [pin.lat, pin.lng] if pin and pin.place == plan.where else None,
                 "spots": max(plan.size - 1 - len(going), 0), "started": started(plan), "people": people,
                 "host": {**person(host.id), "bio": corner.bio if open_profile else "",
                          "interests": [i.name for i in host.interests] if open_profile else [],
@@ -109,6 +120,12 @@ def register(app, db, current_user):
         if action == "details" and own:
             db.session.merge(OutingDetail(plan_id=plan.id, about=text("about", 600), cost=text("cost", 40) or "Free",
                                           access=text("access", 200), weekly=data.get("weekly") in (True, "on")))
+            try:
+                lat, lng = float(data.get("lat")), float(data.get("lng"))
+            except (TypeError, ValueError):
+                lat = lng = None
+            if lat is not None and 12.6 < lat < 13.4 and 77.2 < lng < 78.0:  # around Bengaluru
+                db.session.merge(PlanPin(plan_id=plan.id, lat=lat, lng=lng, place=plan.where))
         elif action == "stop-weekly" and own:
             detail = db.session.get(OutingDetail, plan.id) or abort(404)
             detail.weekly = False
@@ -129,6 +146,7 @@ def register(app, db, current_user):
                        + (f" Reason: {reason}" if reason else ""))
             OutingDetail.query.filter_by(plan_id=plan.id).delete()
             Attendance.query.filter_by(plan_id=plan.id).delete()
+            PlanPin.query.filter_by(plan_id=plan.id).delete()
             db.session.delete(plan)
         else:
             abort(400)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
 import OutingInfo from './OutingInfo.jsx'
+import MapPicker from './MapPicker.jsx'
 import { PLACES } from './places.js'
 import Communities from './Communities.jsx'
 import Corner from './Corner.jsx'
@@ -20,6 +21,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const [style, setStyle] = useState({ layout: 'stack', theme: 'sage', dates: {} })
   const [person, setPerson] = useState(null)
   const [extras, setExtras] = useState({})
+  const [pin, setPin] = useState(null)
   const [venue, setVenue] = useState({ area: 'Central Bengaluru', where: '' })
 
   const loadExtras = () => call('/outings').then((r) => setExtras(r.extras)).catch(() => {})
@@ -38,6 +40,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       const mine = result.plans.find((p) => p.own && p.title === fields.title.trim())
       await call(`/outings/${mine.id}/details`, fields, session.csrf)
       await api('/plans'); await loadExtras()
+      setPin(null); setVenue({ area: 'Central Bengaluru', where: '' })
       setToast('Plan published'); setFilter('All'); setTab('plans')
     } catch (e) { setToast(e.message) }
   }
@@ -297,6 +300,11 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
             <select name="area" aria-label="Area" value={venue.area} onChange={(e) => setVenue({ area: e.target.value, where: '' })}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select>
             <input name="where" value={venue.where} onChange={(e) => setVenue({ ...venue, where: e.target.value })} list="venues" placeholder="Public meeting place (no home addresses)" aria-label="Meeting place" required />
             <datalist id="venues">{(PLACES[venue.area] || []).map(([name]) => <option key={name} value={name} />)}</datalist>
+            <p>Optional: tap the map to mark the exact spot. Only you and approved people see it.</p>
+            <MapPicker pin={pin} onPick={setPin} />
+            {pin && <button type="button" onClick={() => setPin(null)}>Remove pin</button>}
+            <input type="hidden" name="lat" value={pin?.lat || ''} />
+            <input type="hidden" name="lng" value={pin?.lng || ''} />
             <textarea name="about" maxLength={600} placeholder="What will you do, and who might enjoy it?" aria-label="Description" />
             <input name="cost" maxLength={40} placeholder="Cost (leave blank if free)" aria-label="Cost" />
             <input name="access" maxLength={200} placeholder="Accessibility or what to bring" aria-label="Accessibility" />
