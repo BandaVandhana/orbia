@@ -8,14 +8,18 @@ ORBIA is a social discovery platform where you build a personal corner, find peo
 
 - **Story landing page:** a scroll-driven animated introduction.
 - **Personal corner:** profile and cover images, layouts, app-wide themes, thoughts, and dated memories with photos.
-- **Public corners:** opt-in discovery, visibility settings for each thought and memory, reactions and comments.
-- **Plans:** host or join, area map and filters, host approval, group discussion, updates and weekly repeat.
-- **Safety:** 18+ date of birth check (self-declared), report and block, login attempt limit, admin review and suspension.
+- **People:** opt-in public corners, shared interests, reactions, comments, connection requests and direct messages.
+- **Communities:** dedicated pages, discussions, member lists, outings and moderator tools.
+- **Explore and outings:** suggested places, recommendations with reasons, area map, filters and an optional meeting spot pin.
+- **Plans:** host approval, group chat, host and participant profiles, weekly repeat, attendance and cancellations.
+- **Safety:** 18+ date of birth check (self-declared), report and block, login attempt limit, admin review, content removal and suspension.
 - **Also:** in-app notifications, light and dark modes.
 
 ## Privacy
 
-- The exact meeting place is shown only to the host and approved participants.
+- The exact meeting place and map pin are shown only to the host and approved participants.
+- Direct messages work only between accepted connections, and you choose who can send requests.
+- Community discussions are readable only by members and moderators.
 - Corners are hidden from others unless **Discoverable** is turned on.
 - Memories are private unless the owner shares them with their communities or publicly, and only discoverable corners show them.
 - Photo metadata, including location, is removed on upload.
@@ -31,7 +35,8 @@ flowchart TB
         direction LR
         landing["Story landing"]
         corner["Corner & People"]
-        plans["Plans, Map & Chat"]
+        groups["Communities"]
+        plans["Explore, Plans & Map"]
     end
 
     subgraph BE["⚙️ Backend · Flask + Gunicorn (Docker on Render)"]
@@ -40,6 +45,9 @@ flowchart TB
         plan["plans.py<br/>Plans, chat, safety"]
         cor["corner.py<br/>Thoughts & memories"]
         soc["social.py<br/>Sharing & notifications"]
+        con["connections.py<br/>Requests & messages"]
+        com["communities.py<br/>Groups & moderation"]
+        out["outings.py<br/>Details & attendance"]
     end
 
     db[("🗄️ PostgreSQL · Neon<br/>Data & photos")]
@@ -57,8 +65,8 @@ flowchart TB
     classDef data fill:#fbe6da,stroke:#b06a4c,color:#4a2a1c
     classDef ext fill:#e0ecf4,stroke:#4d7596,color:#1f3547
 
-    class landing,corner,plans ui
-    class auth,plan,cor,soc api
+    class landing,corner,groups,plans ui
+    class auth,plan,cor,soc,con,com,out api
     class db data
     class user,osm,git ext
 ```
@@ -77,6 +85,9 @@ React and Vite, Flask, SQLAlchemy, Leaflet with OpenStreetMap, Pillow. SQLite fo
 | `plans.py` | Plans, join requests, discussion, reports |
 | `corner.py` | Thoughts, communities, memories, photos |
 | `social.py` | Public corners, comments, notifications |
+| `connections.py` | Connection requests, direct messages, contact privacy |
+| `communities.py` | Community pages, discussions, moderation |
+| `outings.py` | Outing details, profiles, attendance, meeting pins |
 | `wsgi.py`, `Dockerfile` | Production setup |
 | `frontend/src/` | React app |
 
@@ -125,6 +136,8 @@ The app deploys as a Docker web service on Render with a Neon PostgreSQL databas
 
 - New tables are created automatically, but changes to existing columns need a migration.
 - The login limit is kept in memory, so it resets on restart and needs a single server worker.
-- Admins cannot yet delete an individual comment or post.
+- Admins can delete only content that has been reported.
+- Suggested places are not verified for opening times or rules.
+- Plan times are treated as India time.
 - Notifications are in-app only.
 - This is an early prototype that has not been security audited.
