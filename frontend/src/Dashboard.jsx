@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
+import Communities from './Communities.jsx'
 import Corner from './Corner.jsx'
 import People from './People.jsx'
 import { call } from './social.js'
@@ -10,7 +11,7 @@ const showWhen = (value) => (/^\d{4}-/.test(value) ? new Date(value).toLocaleStr
 const COLORS = { Photography: '#d99aa8', Books: '#a99bd1', 'Board games': '#e0b182', Art: '#d9a0c0', Nature: '#8fbc9f', Food: '#d8c27e' }
 const CIRCLES = { Photography: 'Slow Shutter Circle', Books: 'Quiet Pages', 'Board games': 'Table for Six', Art: 'Sketch Together', Nature: 'Green Mornings', Food: 'Shared Plates' }
 const EMPTY = { bio: '', color: '', joined: [], posts: [], mem: [], found: false }
-const TABS = [['home', 'Discover'], ['plans', 'Plans'], ['host', 'Host'], ['people', 'People'], ['inbox', 'Activity'], ['corner', 'Corner']]
+const TABS = [['home', 'Discover'], ['plans', 'Plans'], ['host', 'Host'], ['groups', 'Groups'], ['people', 'People'], ['inbox', 'Activity'], ['corner', 'Corner']]
 
 export default function Dashboard({ session, tags, onTags, onLogout, themeButton, error }) {
   const [data, setData] = useState(EMPTY)
@@ -271,6 +272,8 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
           onPreview={() => { setPerson(style.id); setTab('people'); window.scrollTo(0, 0) }}
         />
       )}
+
+      {tab === 'groups' && <Communities csrf={session.csrf} />}
 
       {tab === 'people' && <People csrf={session.csrf} openId={person} onOpen={setPerson} />}
 

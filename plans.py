@@ -259,14 +259,15 @@ def register(app, db, current_user):
 {% for r, by, who in rows %}<div style="border:1px solid #ccc;border-radius:12px;padding:12px;margin:10px 0">
 <b>{{who.name}} (@{{who.username}})</b> reported by @{{by.username}}<br>Plan: {{r.plan_title}} · {{r.created.strftime('%d %b %H:%M')}} UTC
 <form method=post action="/admin/reports/{{r.id}}"><input type=hidden name=csrf value="{{csrf}}">
-{% if r.plan_title.startswith(("Message: ", "Comment: ", "DM: ")) %}<button name=action value=remove>Delete content</button> {% endif %}<button name=action value=dismiss>Dismiss</button> <button name=action value=suspend>Suspend user</button></form></div>
+{% if r.plan_title.startswith(("Message: ", "Comment: ", "DM: ", "Post: ")) %}<button name=action value=remove>Delete content</button> {% endif %}<button name=action value=dismiss>Dismiss</button> <button name=action value=suspend>Suspend user</button></form></div>
 {% else %}<p>No open reports.</p>{% endfor %}"""
 
     def remove_content(report):
         """Delete what this person wrote that matches the reported text."""
         models = {m.class_.__name__: m.class_ for m in db.Model.registry.mappers}
         for prefix, name, author in (("Message: ", "Message", "user_id"), ("Comment: ", "Comment", "user_id"),
-                                     ("DM: ", "DirectMessage", "sender_id")):
+                                     ("DM: ", "DirectMessage", "sender_id"),
+                                     ("Post: ", "CommunityPost", "user_id")):
             if report.plan_title.startswith(prefix) and name in models:
                 for row in models[name].query.filter(getattr(models[name], author) == report.reported_id):
                     if (prefix + row.text)[:80] == report.plan_title:
