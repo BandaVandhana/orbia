@@ -15,6 +15,7 @@ from connections import register as register_connections
 from communities import register as register_communities
 from outings import register as register_outings
 from memories import register as register_memories
+from account import register as register_account
 
 app = Flask(__name__)
 app.config.update(
@@ -229,6 +230,7 @@ register_connections(app, db, current_user)
 register_communities(app, db, current_user)
 register_outings(app, db, current_user)
 register_memories(app, db, current_user)
+register_account(app, db, current_user)
 
 with app.app_context():
     db.create_all()

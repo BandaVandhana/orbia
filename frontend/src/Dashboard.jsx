@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
+import Settings from './Settings.jsx'
 import Notifications from './Notifications.jsx'
 import OutingInfo from './OutingInfo.jsx'
 import MapPicker from './MapPicker.jsx'
@@ -345,6 +346,8 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       )}
 
       {tab === 'groups' && <Communities csrf={session.csrf} />}
+
+      {tab === 'corner' && <Settings csrf={session.csrf} />}
 
       {tab === 'people' && <People csrf={session.csrf} openId={person} onOpen={setPerson} />}
 
