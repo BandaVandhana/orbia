@@ -12,8 +12,11 @@ ORBIA is a social discovery platform where you build a personal corner, find peo
 - **Communities:** dedicated pages, discussions, member lists, outings and moderator tools.
 - **Explore and outings:** suggested places, recommendations with reasons, area map, filters and an optional meeting spot pin.
 - **Plans:** host approval, group chat, host and participant profiles, weekly repeat, attendance and cancellations.
-- **Safety:** 18+ date of birth check (self-declared), report and block, login attempt limit, admin review, content removal and suspension.
-- **Also:** in-app notifications, light and dark modes.
+- **Safety:** 18+ date of birth check (self-declared), report and block, login and rate limits, admin review, content removal and suspension.
+- **Memory albums:** multiple photos, with who went and where (visible only to you).
+- **Notification centre:** connections, outings, comments and messages, with filters and unread counts.
+- **Account:** change password or permanently delete your account.
+- **Also:** light and dark modes, mobile layout.
 
 ## Privacy
 
@@ -48,6 +51,8 @@ flowchart TB
         con["connections.py<br/>Requests & messages"]
         com["communities.py<br/>Groups & moderation"]
         out["outings.py<br/>Details & attendance"]
+        mem["memories.py<br/>Albums & inbox"]
+        acc["account.py<br/>Password & deletion"]
     end
 
     db[("🗄️ PostgreSQL · Neon<br/>Data & photos")]
@@ -66,7 +71,7 @@ flowchart TB
     classDef ext fill:#e0ecf4,stroke:#4d7596,color:#1f3547
 
     class landing,corner,groups,plans ui
-    class auth,plan,cor,soc,con,com,out api
+    class auth,plan,cor,soc,con,com,out,mem,acc api
     class db data
     class user,osm,git ext
 ```
@@ -88,7 +93,13 @@ React and Vite, Flask, SQLAlchemy, Leaflet with OpenStreetMap, Pillow. SQLite fo
 | `connections.py` | Connection requests, direct messages, contact privacy |
 | `communities.py` | Community pages, discussions, moderation |
 | `outings.py` | Outing details, profiles, attendance, meeting pins |
+| `memories.py` | Memory details and notification centre |
+| `account.py` | Password change and account deletion |
+| `hardening.py` | Security headers, rate limits, API errors, health check |
+| `migrate.py` | Database migrations |
 | `wsgi.py`, `Dockerfile` | Production setup |
+| `tests/` | Backend tests |
+| `docs/AUDIT.md` | Code audit, known risks and technical debt |
 | `frontend/src/` | React app |
 
 ## Run locally
@@ -116,6 +127,18 @@ Open http://localhost:5173. Requests to `/api` are forwarded to Flask on port 50
 
 To serve everything from Flask instead, run `npm run build` in `frontend/`, then `python app.py`, and open http://127.0.0.1:5000.
 
+## Testing
+
+```bash
+pip install pytest
+python -m pytest                 # backend, uses an in-memory database
+
+cd frontend
+npm test
+npm run lint
+npm run build
+```
+
 ## Environment variables
 
 | Variable | Local | Production | Purpose |
@@ -130,12 +153,14 @@ The admin page is at `/admin/reports` on the Flask server. Register the admin ac
 
 ## Deployment
 
-The app deploys as a Docker web service on Render with a Neon PostgreSQL database. Set the three variables above, and pushes to `main` deploy automatically.
+The app deploys as a Docker web service on Render with a Neon PostgreSQL database. Set the three variables above. Pushes to `main` deploy automatically, and `/healthz` can be used as the health check path.
 
 ## Known limitations
 
-- New tables are created automatically, but changes to existing columns need a migration.
-- The login limit is kept in memory, so it resets on restart and needs a single server worker.
+- New tables are created automatically; changes to existing columns need a numbered step in `migrate.py`.
+- Login and rate limits are kept in memory, so they reset on restart and need a single server worker.
+- There is no reset for a forgotten password.
+- Tests run on SQLite, not PostgreSQL.
 - Admins can delete only content that has been reported.
 - Suggested places are not verified for opening times or rules.
 - Plan times are treated as India time.
