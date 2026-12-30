@@ -1,4 +1,5 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import MemoryAlbum from './MemoryAlbum.jsx'
 import { call } from './social.js'
 
 const VISIBILITY = ['Only me', 'My communities', 'Public']
@@ -15,6 +16,8 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
     }
   }
   const settings = useRef(null)
+  const [info, setInfo] = useState({})
+  useEffect(() => { call('/memory-info').then((r) => setInfo(r.info)).catch(() => {}) }, [data.mem.length])
   function editBio() {
     const panel = settings.current
     panel.open = true
@@ -79,10 +82,15 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
       <h2>Memories</h2>
       {!data.found && <p>Shared memories appear to others only when Discoverable is on.</p>}
       {!data.mem.length && <p>Attend a plan and your first memory appears here.</p>}
+      <MemoryAlbum memories={data.mem} />
       {data.mem.map((m) => (
-        <form className="card" key={m.id} onSubmit={(e) => { e.preventDefault(); save('memory', { id: m.id, text: e.currentTarget.note.value }, 'Memory saved') }}>
+        <form className="card" id={`memory-${m.id}`} key={m.id} onSubmit={(e) => { e.preventDefault(); save('memory', { id: m.id, text: e.currentTarget.note.value }, 'Memory saved') }}>
           <h3>{m.title}</h3>
           <small>{style.dates[m.id] ? new Date(`${style.dates[m.id]}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Earlier'}</small>
+          {info[m.id] && (
+            <p>📍 {[info[m.id].place, info[m.id].area].filter(Boolean).join(', ')}<br />
+              <small>With {info[m.id].people.join(', ') || 'no one else listed'} · only you see this</small></p>
+          )}
           <div className="row">
             {(m.photos || []).map((id) => (
               <span key={id}>
@@ -91,7 +99,7 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
               </span>
             ))}
           </div>
-          <label>{<input className="hidden-file" type="file" accept="image/*" aria-label="Add a photo" onChange={(e) => addPhoto(m.id, e.target)} />}<span className="pill">Add a photo</span></label>
+          <label>{<input className="hidden-file" type="file" accept="image/*" multiple aria-label="Add a photo" onChange={(e) => addPhoto(m.id, e.target)} />}<span className="pill">Add photos (up to 4)</span></label>
           <textarea name="note" defaultValue={m.note} placeholder="What do you want to remember?" aria-label={`Note for ${m.title}`} />
           <label>Who can see it<select value={style.shares?.[m.id] || 'Only me'} onChange={(e) => memory(m.id, 'share', { vis: e.target.value }, 'Visibility updated')}>{VISIBILITY.map((v) => <option key={v}>{v}</option>)}</select></label>
           <small>Before sharing, check that people in your photos are okay with it.</small>

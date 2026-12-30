@@ -82,8 +82,8 @@ def register(app, db, current_user):
         return jsonify({"people": people, "blocked": blocked, "requests": who_can_ask(user.id)})
 
     def notify_once(user_id, text):
-        if not Notice.query.filter_by(user_id=user_id, text=text).first():
-            app.extensions["notify"](user_id, text)
+        Notice.query.filter_by(user_id=user_id, text=text).delete()
+        app.extensions["notify"](user_id, text)
 
     @app.get("/api/connections")
     def connections():

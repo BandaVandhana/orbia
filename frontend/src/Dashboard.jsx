@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
+import Notifications from './Notifications.jsx'
 import OutingInfo from './OutingInfo.jsx'
 import MapPicker from './MapPicker.jsx'
 import { PLACES } from './places.js'
@@ -47,7 +48,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const [notices, setNotices] = useState([])
 
   useEffect(() => {
-    const load = () => call('/notices').then((r) => setNotices(r.notices)).catch(() => {})
+    const load = () => call('/inbox').then((r) => setNotices(r.notices)).catch(() => {})
     load()
     const timer = setInterval(load, 8000)
     return () => clearInterval(timer)
@@ -139,14 +140,18 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     setTab('corner')
   }
 
-  function addPhoto(id, input) {
-    const file = input.files[0]
+  async function addPhoto(id, input) {
+    const files = [...input.files]
     input.value = ''
-    if (!file) return
-    if (file.size > 5_000_000) { setProblem('That photo is too large (5 MB max).'); return }
-    const reader = new FileReader()
-    reader.onload = () => save('photo', { id, image: reader.result }, 'Photo added')
-    reader.readAsDataURL(file)
+    for (const file of files) {
+      if (file.size > 5_000_000) { setProblem(`${file.name} is over 5 MB.`); continue }
+      const image = await new Promise((resolve) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.readAsDataURL(file)
+      })
+      if (!(await save('photo', { id, image }, 'Photo added'))) break
+    }
   }
 
   function planCard(p) {
@@ -318,9 +323,13 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'inbox' && (
         <>
           <h1>Activity</h1>
-          {notices.map((n) => <div className="card" key={`n${n.id}`}>{n.text}</div>)}
-          {notices.length > 0 && <button onClick={async () => { try { setNotices((await call('/notices/clear', {}, session.csrf)).notices) } catch (e) { setToast(e.message) } }}>Clear notifications</button>}
-          {activity.length ? activity.map((n, i) => <div className="card" key={i}>{n}</div>) : !notices.length && <p>Join or host a plan and updates show up here.</p>}
+          <Notifications
+            notices={notices} onOpen={go}
+            onRead={async () => { try { setNotices((await call('/inbox/read', {}, session.csrf)).notices) } catch (e) { setToast(e.message) } }}
+            onClear={async () => { try { await call('/notices/clear', {}, session.csrf); setNotices([]) } catch (e) { setToast(e.message) } }}
+          />
+          <h2>Your plans right now</h2>
+          {activity.length ? activity.map((n, i) => <div className="card" key={i}>{n}</div>) : <p>Join or host a plan and updates show up here.</p>}
           {server.blocked.length > 0 && <h2>Blocked</h2>}
           {server.blocked.map((b) => <div className="row" key={b.id}>{b.name}<button onClick={() => act(`/unblock/${b.id}`, `${b.name} unblocked`)}>Unblock</button></div>)}
         </>
@@ -341,7 +350,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
       {toast && <div className="toast" role="status">{toast}</div>}
       <nav>
-        {TABS.map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{id === 'inbox' && activity.length + notices.length ? ` (${activity.length + notices.length})` : ''}</button>)}
+        {TABS.map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{id === 'inbox' && notices.some((n) => n.unread) ? ` (${notices.filter((n) => n.unread).length})` : ''}</button>)}
         {themeButton}
         <button onClick={onLogout}>Log out</button>
       </nav>
