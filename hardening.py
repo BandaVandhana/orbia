@@ -1,9 +1,57 @@
 """Security headers, caching, compression and a health check."""
-from flask import jsonify, request
+import re
+import threading
+import time
+from collections import defaultdict, deque
+
+from flask import g, jsonify, request, session
 from werkzeug.exceptions import HTTPException
 
 
+# (group, path pattern, how many, per how many seconds). Only successful actions count.
+LIMITS = [
+    ("signup", r"/api/signup", 10, 3600),  # per network address
+    ("message", r"/api/(dm/\d+|plans/\d+/messages)", 30, 60),
+    ("post", r"/api/(corner/thought|thoughts/\d+/comment|communities/\d+/post)", 15, 60),
+    ("request", r"/api/(plans/\d+/join|connections/\d+/request)", 20, 3600),
+    ("create", r"/api/(plans|plans/\d+/repeat|communities)", 10, 3600),
+    ("report", r".*(/report|/dm-report/\d+)", 10, 3600),
+]
+
+
 def register(app):
+    hits, lock = defaultdict(deque), threading.Lock()  # in memory: needs a single worker
+
+    @app.before_request
+    def limit():
+        if request.method != "POST" or not app.config.get("RATE_LIMITS", True):
+            return None
+        for group, pattern, most, seconds in LIMITS:
+            if re.fullmatch(pattern, request.path):
+                who = request.remote_addr if group == "signup" else session.get("uid") or request.remote_addr
+                now = time.monotonic()
+                with lock:
+                    recent = hits[group, who]
+                    while recent and now - recent[0] > seconds:
+                        recent.popleft()
+                    if len(recent) >= most:
+                        reply = jsonify({"error": "You’re doing that too often. Please try again later."})
+                        reply.headers["Retry-After"] = str(int(seconds - (now - recent[0])) + 1)
+                        return reply, 429
+                    recent.append(now)  # reserved now; released below if the action fails
+                    g.hit = (recent, now)
+                return None
+        return None
+
+    @app.after_request
+    def release(response):
+        if "hit" in g and response.status_code >= 400:
+            recent, stamp = g.pop("hit")
+            with lock:
+                if stamp in recent:
+                    recent.remove(stamp)
+        return response
+
     try:
         from flask_compress import Compress
         Compress(app)  # gzip for pages, scripts and JSON

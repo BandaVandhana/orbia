@@ -9,6 +9,8 @@ os.environ["DATABASE_URL"] = "sqlite://"  # in memory: never touches your real d
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import app  # noqa: E402
 
+app.config["RATE_LIMITS"] = False  # tests create many accounts; the limit test turns it on
+
 names = itertools.count()
 
 
@@ -126,3 +128,27 @@ def test_api_errors_are_json():
     for url, status in (("/api/plans", 401), ("/api/nope", 404)):
         reply = client.get(url)
         assert (reply.status_code, "error" in reply.json) == (status, True)
+
+
+# --- rate limits ---
+
+@pytest.fixture
+def limits():
+    app.config["RATE_LIMITS"] = True
+    yield
+    app.config["RATE_LIMITS"] = False
+
+
+def test_spam_is_limited(limits):
+    user = User()
+    for n in range(15):
+        assert user.post("/corner/thought", text=f"t{n}", vis="Only me").status_code == 200
+    reply = user.post("/corner/thought", text="too many", vis="Only me")
+    assert reply.status_code == 429 and "error" in reply.json and reply.headers["Retry-After"]
+
+
+def test_signups_are_limited_but_failures_are_free(limits):
+    for _ in range(12):
+        assert User(password="weak").signup.status_code == 400
+    codes = [User().signup.status_code for _ in range(12)]
+    assert codes.count(429) >= 2

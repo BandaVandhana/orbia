@@ -6,7 +6,7 @@ Audited commit `09645bd`, plus the fixes listed below.
 
 | Check | Result |
 |---|---|
-| Backend tests | 12/12 passed before; 17/17 after adding tests for the fixes |
+| Backend tests | 12/12 passed before; 19/19 after adding tests for the fixes and rate limits |
 | Frontend tests | 2/2 passed |
 | Frontend build | Passes |
 | Lint (oxlint) | 0 errors; 10 warnings before, 7 after |
@@ -113,7 +113,7 @@ Audited commit `09645bd`, plus the fixes listed below.
 `.gitignore` covers `.env` and local databases.
 
 ## Known bugs and risks
-1. No limit on signups, messages, comments or join requests, so spam is possible.
+1. Rate limits are kept in memory: they reset on restart, and testers on one network share the signup limit (10 per hour).
 2. Deleting an account removes hosted plans without telling participants.
 3. The 18+ check relies on the date the user types.
 4. The login limit resets on restart and needs a single server worker.
@@ -124,7 +124,7 @@ Audited commit `09645bd`, plus the fixes listed below.
 9. No browser tests or security review by another person.
 
 ## Suggested order of work
-1. Rate limits and a cancellation notice on account deletion.
+1. A cancellation notice when an account with hosted plans is deleted.
 2. Pin Python versions and add a PostgreSQL run to CI.
 3. Remove unused endpoints, fields and files.
 4. Split `Dashboard.jsx` and share one request helper.
