@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
+import { Empty, Loading } from './States.jsx'
 import Settings from './Settings.jsx'
 import Notifications from './Notifications.jsx'
 import OutingInfo from './OutingInfo.jsx'
@@ -82,6 +83,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const [toast, setToast] = useState('')
 
   const [server, setServer] = useState({ plans: [], blocked: [] })
+  const [loaded, setLoaded] = useState(false)
   const [problem, setProblem] = useState('')
 
   async function api(path, body) {
@@ -92,7 +94,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(result.error || 'Something went wrong. Refresh and try again.')
       if (path.startsWith('/corner')) setData(result)
-      else setServer(result)
+      else { setServer(result); setLoaded(true) }
       setProblem('')
       return true
     } catch (e) {
@@ -292,7 +294,8 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
           <div className="row"><button className={soon ? 'chip selected' : 'chip'} aria-pressed={soon} onClick={() => setSoon(!soon)}>Next 7 days</button></div>
           <PlanMap plans={shown} onPick={setArea} />
           {shown.map(planCard)}
-          {!shown.length && <p>No plans match. Change the filters or host one.</p>}
+          {!loaded && <Loading label="Loading plans" />}
+          {loaded && !shown.length && <Empty action="Host a plan" onAction={() => go('host')}>No plans match. Change the filters or start one.</Empty>}
         </>
       )}
 

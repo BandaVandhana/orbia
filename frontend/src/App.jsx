@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { toggleInterest } from './interests.js'
 import './App.css'
-import Landing from './Landing.jsx'
-import Dashboard from './Dashboard.jsx'
+import { Loading } from './States.jsx'
 
 const PRESETS = ['Photography', 'Books', 'Board games', 'Art', 'Nature', 'Food']
 
@@ -15,6 +14,9 @@ async function api(path, options = {}) {
   if (!response.ok) throw new Error(data.error || 'Something went wrong.')
   return data
 }
+
+const Landing = lazy(() => import('./Landing.jsx'))
+const Dashboard = lazy(() => import('./Dashboard.jsx'))
 
 function App() {
   const [session, setSession] = useState(null)
@@ -96,7 +98,7 @@ function App() {
   }
 
   if (screen === 'story') {
-    return <>{floating}<Landing error={error} onSignup={() => setScreen('signup')} onLogin={() => setScreen('login')} /></>
+    return <>{floating}<Suspense fallback={<Loading />}><Landing error={error} onSignup={() => setScreen('signup')} onLogin={() => setScreen('login')} /></Suspense></>
   }
 
   if (screen === 'signup' || screen === 'login') {
@@ -161,6 +163,7 @@ function App() {
   }
 
   return (
+    <Suspense fallback={<main><Loading /></main>}>
     <Dashboard
       key={session.user}
       session={session}
@@ -170,6 +173,7 @@ function App() {
       themeButton={themeButton}
       error={error}
     />
+    </Suspense>
   )
 }
 

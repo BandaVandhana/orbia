@@ -16,6 +16,8 @@ from communities import register as register_communities
 from outings import register as register_outings
 from memories import register as register_memories
 from account import register as register_account
+from hardening import register as register_hardening
+from migrate import upgrade
 
 app = Flask(__name__)
 app.config.update(
@@ -231,9 +233,10 @@ register_communities(app, db, current_user)
 register_outings(app, db, current_user)
 register_memories(app, db, current_user)
 register_account(app, db, current_user)
+register_hardening(app)
 
 with app.app_context():
-    db.create_all()
+    upgrade(db)
     for name in PRESETS:
         if not Interest.query.filter(db.func.lower(Interest.name) == name.lower()).first():
             db.session.add(Interest(name=name))
