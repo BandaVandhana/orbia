@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Icon } from './NavBar.jsx'
 import MemoryAlbum from './MemoryAlbum.jsx'
 import { call } from './social.js'
 
@@ -31,14 +32,14 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
     <div className={`layout-${style.layout}`}>
       <div className="hero-card">
         <div className="hero-art" style={style.cover ? { backgroundImage: `url(${image('cover')})` } : undefined}>
-          <label className="cover-edit" title={style.cover ? 'Change cover' : 'Add cover'}>{picker('cover')}<span>✏️</span></label>
+          <label className="cover-edit" title={style.cover ? 'Change cover' : 'Add cover'}>{picker('cover')}<span><Icon name="host" /></span></label>
         </div>
         <div className="hero-body">
           <div className="who">
             <h1>{session.name}</h1>
             <label title="Add or change profile picture">
               {picker('avatar')}
-              <span className="head">{style.avatar ? <img src={image('avatar')} alt="Your profile" /> : '👤'}</span>
+              <span className="head">{style.avatar ? <img src={image('avatar')} alt="Your profile" /> : <Icon name="corner" />}</span>
             </label>
           </div>
           <button type="button" className="bio-edit" onClick={editBio}>
@@ -46,8 +47,8 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
             <small>✏️ Edit in Customise my corner</small>
           </button>
           <div className="row">
-            {style.cover && <button onClick={() => restyle({ kind: 'cover', image: '' })}>Remove cover</button>}
-            {style.avatar && <button onClick={() => restyle({ kind: 'avatar', image: '' })}>Remove profile picture</button>}
+            {style.cover && <button onClick={() => restyle({ kind: 'cover', image: '' })} data-confirm="Remove your cover image?">Remove cover</button>}
+            {style.avatar && <button onClick={() => restyle({ kind: 'avatar', image: '' })} data-confirm="Remove your profile picture?">Remove profile picture</button>}
           </div>
         </div>
       </div>
@@ -76,7 +77,7 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
         <button className="go">Save thought</button>
       </form>
       <div className="posts">
-        {data.posts.map((p) => <div className="card" key={p.id}><p>{p.text}</p><small>{p.vis}</small> <button className="text" onClick={() => save('delete-thought', { id: p.id })}>Delete</button></div>)}
+        {data.posts.map((p) => <div className="card" key={p.id}><p>{p.text}</p><small>{p.vis}</small> <button className="text" onClick={() => save('delete-thought', { id: p.id })} data-confirm="Delete this? It can’t be undone.">Delete</button></div>)}
       </div>
 
       <h2>Memories</h2>
@@ -95,7 +96,7 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
             {(m.photos || []).map((id) => (
               <span key={id}>
                 <img className="photo" src={`/api/photos/${id}`} alt={`From ${m.title}`} />
-                <button type="button" className="text" onClick={() => save('delete-photo', { id })}>Remove</button>
+                <button type="button" className="text" onClick={() => save('delete-photo', { id })} data-confirm="Remove this?">Remove</button>
               </span>
             ))}
           </div>
@@ -105,7 +106,7 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
           <small>Before sharing, check that people in your photos are okay with it.</small>
           <div className="row">
             <button>Save note</button>
-            <button type="button" onClick={() => memory(m.id, 'delete', {}, 'Memory deleted')}>Delete memory</button>
+            <button type="button" onClick={() => memory(m.id, 'delete', {}, 'Memory deleted')} data-confirm="Delete this memory and its photos?">Delete memory</button>
           </div>
         </form>
       ))}

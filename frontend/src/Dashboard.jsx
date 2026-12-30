@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
+import NavBar from './NavBar.jsx'
 import { Empty, Loading } from './States.jsx'
 import Settings from './Settings.jsx'
 import Notifications from './Notifications.jsx'
@@ -17,7 +18,6 @@ const showWhen = (value) => (/^\d{4}-/.test(value) ? new Date(value).toLocaleStr
 const COLORS = { Photography: '#d99aa8', Books: '#a99bd1', 'Board games': '#e0b182', Art: '#d9a0c0', Nature: '#8fbc9f', Food: '#d8c27e' }
 const CIRCLES = { Photography: 'Slow Shutter Circle', Books: 'Quiet Pages', 'Board games': 'Table for Six', Art: 'Sketch Together', Nature: 'Green Mornings', Food: 'Shared Plates' }
 const EMPTY = { bio: '', color: '', joined: [], posts: [], mem: [], found: false }
-const TABS = [['home', 'Discover'], ['plans', 'Plans'], ['host', 'Host'], ['groups', 'Groups'], ['people', 'People'], ['inbox', 'Activity'], ['corner', 'Corner']]
 
 export default function Dashboard({ session, tags, onTags, onLogout, themeButton, error }) {
   const [data, setData] = useState(EMPTY)
@@ -197,7 +197,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
               {state === 'pending' && <small>Waiting for the host</small>}
               {state === 'approved' && <button className="go" onClick={() => attended(p)}>I attended</button>}
               {state === 'attended' && <small>Attended</small>}
-              <button onClick={() => act(`/plans/${p.id}/report`, `${p.host} reported and blocked`)}>Report and block host</button>
+              <button onClick={() => act(`/plans/${p.id}/report`, `${p.host} reported and blocked`)} data-confirm="Report and block this host?">Report and block host</button>
             </>
           )}
         </div>
@@ -354,11 +354,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'people' && <People csrf={session.csrf} openId={person} onOpen={setPerson} />}
 
       {toast && <div className="toast" role="status">{toast}</div>}
-      <nav>
-        {TABS.map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}{id === 'inbox' && notices.some((n) => n.unread) ? ` (${notices.filter((n) => n.unread).length})` : ''}</button>)}
-        {themeButton}
-        <button onClick={onLogout}>Log out</button>
-      </nav>
+      <NavBar tab={tab} go={go} unread={notices.filter((n) => n.unread).length} themeButton={themeButton} onLogout={onLogout} />
     </main>
   )
 }

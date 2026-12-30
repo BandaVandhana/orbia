@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { toggleInterest } from './interests.js'
-import './App.css'
 import { Loading } from './States.jsx'
 
 const PRESETS = ['Photography', 'Books', 'Board games', 'Art', 'Nature', 'Food']

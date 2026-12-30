@@ -31,7 +31,7 @@ export default function Settings({ csrf }) {
       <form onSubmit={(e) => send(e, '/account/delete', () => window.location.reload())}>
         <input name="password" type="password" required placeholder="Your password" aria-label="Password to delete account" autoComplete="current-password" />
         <label className="row"><input type="checkbox" required style={{ width: 'auto' }} /> I understand this can’t be undone</label>
-        <button>Delete my account</button>
+        <button data-confirm="Permanently delete your account? This can’t be undone.">Delete my account</button>
       </form>
     </details>
   )

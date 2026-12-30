@@ -64,9 +64,9 @@ export default function Connections({ csrf, onVisit }) {
         {p.canRequest && <button className="go" onClick={() => act(p.id, 'request')}>Connect</button>}
         {p.status === 'sent' && <><small>Request sent</small><button onClick={() => act(p.id, 'remove')}>Withdraw</button></>}
         {p.status === 'incoming' && <><button className="go" onClick={() => act(p.id, 'accept')}>Accept</button><button onClick={() => act(p.id, 'decline')}>Decline</button></>}
-        {p.status === 'connected' && <><button className="go" onClick={() => setChat(p)}>Message</button><button onClick={() => act(p.id, 'remove')}>Disconnect</button></>}
+        {p.status === 'connected' && <><button className="go" onClick={() => setChat(p)}>Message</button><button onClick={() => act(p.id, 'remove')} data-confirm="Disconnect from this person?">Disconnect</button></>}
         {p.visitable && <button onClick={() => onVisit(p.id)}>Visit corner</button>}
-        <button className="text" onClick={() => act(p.id, 'block')}>Block</button>
+        <button className="text" onClick={() => act(p.id, 'block')} data-confirm="Block this person? You won’t see each other.">Block</button>
       </div>
     </div>
   )

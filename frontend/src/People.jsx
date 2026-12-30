@@ -52,7 +52,7 @@ export default function People({ csrf, openId, onOpen }) {
             {post.comments.map((c) => (
               <div className="row" key={c.id}>
                 <span><b>{c.own ? 'You' : c.name}:</b> {c.text}</span>
-                {c.canDelete && <button className="text" onClick={() => run(`/comments/${c.id}/delete`, {})}>Delete</button>}
+                {c.canDelete && <button className="text" onClick={() => run(`/comments/${c.id}/delete`, {})} data-confirm="Delete this? It can’t be undone.">Delete</button>}
                 {!c.own && <button className="text" onClick={async () => { if (await run(`/comments/${c.id}/report`, {})) setMessage('Comment reported.') }}>Report</button>}
               </div>
             ))}
@@ -67,7 +67,7 @@ export default function People({ csrf, openId, onOpen }) {
           </div>
         ))}
       </div>
-      {!corner.own && <button onClick={async () => { if (await run(`/people/${corner.id}/report`, {})) onOpen(null) }}>Report and block</button>}
+      {!corner.own && <button onClick={async () => { if (await run(`/people/${corner.id}/report`, {})) onOpen(null) }} data-confirm="Report and block this person?">Report and block</button>}
     </div>
   )
 }

@@ -19,7 +19,7 @@ export default function Notifications({ notices, onRead, onClear, onOpen }) {
         {['All', ...Object.keys(KINDS)].map((k) => <button key={k} className={filter === k ? 'chip selected' : 'chip'} onClick={() => setFilter(k)}>{k}</button>)}
       </div>
       {notices.some((n) => n.unread) && <button onClick={onRead}>Mark all read</button>}
-      {notices.length > 0 && <button onClick={onClear}>Clear all</button>}
+      {notices.length > 0 && <button onClick={onClear} data-confirm="Clear all notifications?">Clear all</button>}
       {shown.map((n) => (
         <div className="card" key={n.id}>
           {n.unread && <b>● New · </b>}{n.text}

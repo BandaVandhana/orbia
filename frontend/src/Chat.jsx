@@ -42,7 +42,7 @@ export default function Chat({ planId, csrf }) {
       {messages.map((m) => (
         <div className="row" key={m.id}>
           <span><b>{m.own ? 'You' : m.name}:</b> {m.text}</span>
-          {m.canDelete && <button className="text" onClick={() => call(`/messages/${m.id}/delete`, {})}>Delete</button>}
+          {m.canDelete && <button className="text" onClick={() => call(`/messages/${m.id}/delete`, {})} data-confirm="Delete this? It can’t be undone.">Delete</button>}
           {!m.own && <button className="text" onClick={async () => { if (await call(`/messages/${m.id}/report`, {})) setStatus('Message reported.') }}>Report</button>}
         </div>
       ))}

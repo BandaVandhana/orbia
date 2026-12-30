@@ -70,7 +70,7 @@ export default function Communities({ csrf }) {
   const entry = (p) => (
     <div>
       <p><b>{p.own ? 'You' : p.name}:</b> {p.text}</p>
-      {p.canDelete && <button className="text" onClick={() => act('delete', { post: p.id })}>Delete</button>}
+      {p.canDelete && <button className="text" onClick={() => act('delete', { post: p.id })} data-confirm="Delete this? It can’t be undone.">Delete</button>}
       {!p.own && <button className="text" onClick={async () => { if (await act('report', { post: p.id })) setStatus('Reported.') }}>Report</button>}
     </div>
   )
@@ -148,7 +148,7 @@ export default function Communities({ csrf }) {
       {page.members.map((m) => (
         <div className="row" key={m.id}>
           {m.name}
-          {page.mod && <button className="text" onClick={() => act('remove-member', { user: m.id })}>Remove</button>}
+          {page.mod && <button className="text" onClick={() => act('remove-member', { user: m.id })} data-confirm="Remove this?">Remove</button>}
         </div>
       ))}
     </>
