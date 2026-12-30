@@ -113,3 +113,16 @@ def test_migrations_can_run_twice():
     from migrate import upgrade
     with app.app_context():
         upgrade(db)
+
+# --- API consistency ---
+
+@pytest.mark.parametrize("url", ["/api/plans", "/api/corner/thought", "/api/style", "/api/interests"])
+def test_malformed_bodies_do_not_crash(url):
+    assert User().client.post(url, json=["not", "an", "object"]).status_code == 400
+
+
+def test_api_errors_are_json():
+    client = app.test_client()
+    for url, status in (("/api/plans", 401), ("/api/nope", 404)):
+        reply = client.get(url)
+        assert (reply.status_code, "error" in reply.json) == (status, True)

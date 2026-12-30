@@ -49,6 +49,10 @@ def register(app, db, current_user):
             plan = plan_row(connection, join.plan_id)
             add_notice(connection, join.user_id, f"You’re in: {plan.title} (outing approved).")
 
+    @event.listens_for(Memory, "after_delete")
+    def forget(mapper, connection, memory):  # don't keep the place and names of a deleted memory
+        connection.execute(MemoryInfo.__table__.delete().where(MemoryInfo.__table__.c.memory_id == memory.id))
+
     def me():
         return current_user() or abort(401)
 

@@ -7,7 +7,7 @@ export default function MapPicker({ pin, onPick }) {
   const map = useRef(null)
   const marker = useRef(null)
   const pick = useRef(onPick)
-  pick.current = onPick
+  useEffect(() => { pick.current = onPick }, [onPick])
 
   useEffect(() => {
     map.current = L.map(box.current, { scrollWheelZoom: false }).setView([12.97, 77.6], 12)

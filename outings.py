@@ -62,6 +62,10 @@ def register(app, db, current_user):
                 db.session.merge(PlanPin(plan_id=new.id, lat=pin.lat, lng=pin.lng, place=pin.place))
             db.session.merge(OutingDetail(plan_id=new.id, about=detail.about, cost=detail.cost,
                                           access=detail.access, weekly=True))
+            links = db.metadata.tables["outing"]  # keep a community outing in its community
+            link = db.session.execute(links.select().where(links.c.plan_id == plan.id)).first()
+            if link and not db.session.execute(links.select().where(links.c.plan_id == new.id)).first():
+                db.session.execute(links.insert().values(plan_id=new.id, community_id=link.community_id))
             detail.weekly = False
         db.session.commit()
 
@@ -147,6 +151,8 @@ def register(app, db, current_user):
             OutingDetail.query.filter_by(plan_id=plan.id).delete()
             Attendance.query.filter_by(plan_id=plan.id).delete()
             PlanPin.query.filter_by(plan_id=plan.id).delete()
+            links = db.metadata.tables["outing"]
+            db.session.execute(links.delete().where(links.c.plan_id == plan.id))
             db.session.delete(plan)
         else:
             abort(400)

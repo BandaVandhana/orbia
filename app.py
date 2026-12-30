@@ -95,7 +95,7 @@ def csrf():
     session.setdefault("csrf", secrets.token_hex(16))
     if request.method == "POST" and request.path.startswith("/api/"):
         body = request.get_json(silent=True) or {}
-        if body.get("csrf") != session["csrf"]:
+        if not isinstance(body, dict) or body.get("csrf") != session["csrf"]:
             abort(400)
 
 

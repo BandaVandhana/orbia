@@ -243,7 +243,6 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   )
 
   const visible = server.plans
-  const suggestion = visible.find((p) => !p.own && likes(p.t) && !p.status)
   const activity = visible.flatMap((p) => {
     if (p.own) return p.requests.filter((r) => r.status === 'pending').map((r) => `${r.name} wants to join ${p.title}`)
     if (p.status === 'pending') return [`Waiting for the host: ${p.title}`]
