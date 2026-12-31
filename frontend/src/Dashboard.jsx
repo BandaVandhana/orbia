@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import Chat from './Chat.jsx'
 import NavBar from './NavBar.jsx'
 import { Empty, Loading } from './States.jsx'
-import Settings from './Settings.jsx'
 import Notifications from './Notifications.jsx'
 import OutingInfo from './OutingInfo.jsx'
 import MapPicker from './MapPicker.jsx'
@@ -349,12 +348,10 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
       {tab === 'groups' && <Communities csrf={session.csrf} />}
 
-      {tab === 'corner' && <Settings csrf={session.csrf} onLogout={onLogout} />}
-
       {tab === 'people' && <People csrf={session.csrf} openId={person} onOpen={setPerson} />}
 
       {toast && <div className="toast" role="status">{toast}</div>}
-      <NavBar tab={tab} go={go} unread={notices.filter((n) => n.unread).length} themeButton={themeButton} />
+      <NavBar tab={tab} go={go} unread={notices.filter((n) => n.unread).length} themeButton={themeButton} csrf={session.csrf} onLogout={onLogout} />
     </main>
   )
 }

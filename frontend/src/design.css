@@ -30,3 +30,15 @@ nav button.on { border-color: var(--acc); background: color-mix(in srgb, var(--a
   main { padding-bottom: 120px; }
 }
 .head .icon, .cover-edit .icon { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+/* Theme and settings, top right */
+.theme-float { display: flex; gap: var(--space-2); }
+.gear { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+dialog.settings-menu { padding: 0; width: min(420px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px); }
+.settings-menu > div { padding: var(--space-4); }
+.settings-menu h2 { margin: 0; }
+.row.between { justify-content: space-between; }
+dialog.settings-menu .row.between { justify-content: space-between; }
+.settings-menu label.row { display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: center; }
+.settings-menu label.row input { flex: none; width: 20px; height: 20px; }
+.settings-menu h3 { margin-top: var(--space-4); }

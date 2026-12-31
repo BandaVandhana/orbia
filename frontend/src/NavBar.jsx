@@ -12,12 +12,27 @@ export function Icon({ name }) {
   return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>
 }
 
+import { useRef } from 'react'
+import Settings from './Settings.jsx'
+
 const TABS = [['home', 'Discover'], ['plans', 'Plans'], ['host', 'Host'], ['groups', 'Groups'], ['people', 'People'], ['inbox', 'Activity'], ['corner', 'Corner']]
 
-export default function NavBar({ tab, go, unread, themeButton }) {
+export default function NavBar({ tab, go, unread, themeButton, csrf, onLogout }) {
+  const menu = useRef(null)
   return (
     <>
-      <div className="theme-float">{themeButton}</div>
+      <div className="theme-float">
+        {themeButton}
+        <button type="button" className="theme-toggle" aria-label="Settings" title="Settings" aria-haspopup="dialog" onClick={() => menu.current.showModal()}>
+          <svg className="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 .5-1.5-1L15 4H9l-.5 2.5-1.5 1L5 7l-2 4 2 1-2 1 2 4 2-.5 1.5 1L9 20h6l.5-2.5 1.5-1 2 .5 2-4z" /></svg>
+        </button>
+      </div>
+      <dialog ref={menu} className="confirm settings-menu" aria-label="Settings" onClick={(e) => e.target === e.currentTarget && menu.current.close()}>
+        <div>
+          <div className="row between"><h2>Settings</h2><button type="button" aria-label="Close settings" onClick={() => menu.current.close()}>✕</button></div>
+          <Settings csrf={csrf} onLogout={onLogout} />
+        </div>
+      </dialog>
       <nav aria-label="Main">
         {TABS.map(([id, label]) => (
           <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
