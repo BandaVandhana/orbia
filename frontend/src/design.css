@@ -16,21 +16,17 @@ dialog.confirm::backdrop { background: #0007; }
 dialog.confirm .row { justify-content: flex-end; }
 .offline { position: fixed; inset: 0 0 auto; z-index: 20; padding: var(--space-2); text-align: center; background: var(--ink); color: var(--bg); }
 
-nav .brand { display: none; }
-nav .more { display: contents; }
-nav .icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.more-toggle { display: none; }
-
-@media (max-width: 899px) {
-  nav { display: grid; grid-template-columns: repeat(6, 1fr); z-index: 10; }
-  nav .more-toggle { display: flex; }
-  nav .more { display: none; }
-  nav .more.open { display: grid; position: absolute; right: 8px; bottom: calc(100% + 8px); min-width: 170px; gap: var(--space-1); padding: var(--space-2); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px #0003; }
-  nav button { min-width: 0; font-size: .7rem; padding: 6px 1px; }
-  main { padding-bottom: 110px; }
+/* Navigation: quiet text bar */
+nav { z-index: 10; align-items: center; gap: var(--space-1); }
+nav button { background: transparent; border: 1px solid transparent; min-height: 40px; padding: 7px 14px; font-size: .88rem; }
+nav button:hover { transform: none; background: color-mix(in srgb, var(--acc) 10%, transparent); }
+nav button.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent); font-weight: 600; }
+.theme-float { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: 12px; left: auto; z-index: 15; }
+.theme-toggle { width: 44px; height: 44px; padding: 0; font-size: 1.25rem; line-height: 1; }
+.film-root .stage .top { right: 66px; }
+@media (max-width: 600px) {
+  nav { display: flex; flex-wrap: wrap; justify-content: center; }
+  nav button { min-width: 72px; padding: 6px 9px; font-size: .78rem; }
+  main { padding-bottom: 120px; }
 }
 .head .icon, .cover-edit .icon { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-
-nav { align-items: center; }
-nav button { border-radius: var(--radius-s); justify-content: center; min-height: 48px; }

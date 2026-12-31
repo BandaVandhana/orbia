@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { call } from './social.js'
 
-export default function Settings({ csrf }) {
+export default function Settings({ csrf, onLogout }) {
   const [status, setStatus] = useState('')
 
   async function send(event, path, done) {
@@ -17,6 +17,7 @@ export default function Settings({ csrf }) {
   }
 
   return (
+    <>
     <details className="card">
       <summary>Account settings</summary>
       {status && <p role="status">{status}</p>}
@@ -34,5 +35,7 @@ export default function Settings({ csrf }) {
         <button data-confirm="Permanently delete your account? This can’t be undone.">Delete my account</button>
       </form>
     </details>
+    <button onClick={onLogout}>Log out</button>
+    </>
   )
 }

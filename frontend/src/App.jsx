@@ -29,7 +29,7 @@ function App() {
     localStorage.setItem('mode', mode)
   }, [mode])
 
-  const themeButton = <button type="button" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}>{mode === 'dark' ? '☀ Light' : '☾ Dark'}</button>
+  const themeButton = <button type="button" className="theme-toggle" aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={mode === 'dark' ? 'Light mode' : 'Dark mode'} onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}>{mode === 'dark' ? '☀︎' : '☾'}</button>
   const floating = <div className="theme-float">{themeButton}</div>
 
   useEffect(() => {
@@ -89,7 +89,8 @@ function App() {
     const data = await api('/logout', { method: 'POST', body: JSON.stringify({ csrf: session.csrf }) })
     setSession(data)
     setSelected([])
-    setScreen('story')
+    window.scrollTo(0, 0)
+      setScreen('story')
   }
 
   if (screen === 'loading') {

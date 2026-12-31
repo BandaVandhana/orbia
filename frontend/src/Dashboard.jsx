@@ -349,12 +349,12 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
       {tab === 'groups' && <Communities csrf={session.csrf} />}
 
-      {tab === 'corner' && <Settings csrf={session.csrf} />}
+      {tab === 'corner' && <Settings csrf={session.csrf} onLogout={onLogout} />}
 
       {tab === 'people' && <People csrf={session.csrf} openId={person} onOpen={setPerson} />}
 
       {toast && <div className="toast" role="status">{toast}</div>}
-      <NavBar tab={tab} go={go} unread={notices.filter((n) => n.unread).length} themeButton={themeButton} onLogout={onLogout} />
+      <NavBar tab={tab} go={go} unread={notices.filter((n) => n.unread).length} themeButton={themeButton} />
     </main>
   )
 }
