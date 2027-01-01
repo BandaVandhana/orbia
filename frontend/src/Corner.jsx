@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './NavBar.jsx'
 import MemoryAlbum from './MemoryAlbum.jsx'
+import { Look, NewMemory, Privacy, Setup, Thought } from './CornerParts.jsx'
 import { call } from './social.js'
 
 const VISIBILITY = ['Only me', 'My communities', 'Public']
@@ -32,7 +33,7 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
     <div className={`layout-${style.layout}`}>
       <div className="hero-card">
         <div className="hero-art" style={style.cover ? { backgroundImage: `url(${image('cover')})` } : undefined}>
-          <label className="cover-edit" title={style.cover ? 'Change cover' : 'Add cover'}>{picker('cover')}<span><Icon name="host" /></span></label>
+          <label className="cover-edit" title={style.cover ? 'Change cover' : 'Add cover'}>{picker('cover')}<span aria-hidden="true">✏️</span></label>
         </div>
         <div className="hero-body">
           <div className="who">
@@ -53,19 +54,19 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
         </div>
       </div>
 
+      <Setup data={data} style={style} onStart={editBio} />
+
       <details className="card" ref={settings}>
         <summary>Customise my corner</summary>
         <form className="row" key={data.bio} onSubmit={(e) => { e.preventDefault(); save('bio', { text: e.currentTarget.bio.value }, 'Intro saved') }}>
-          <input name="bio" defaultValue={data.bio} placeholder="About you" aria-label="About you" />
+          <input name="bio" defaultValue={data.bio} maxLength={200} placeholder="About you" aria-label="About you" />
           <button>Save</button>
         </form>
-        <label>Theme (colours the whole app)<select value={style.theme} onChange={(e) => restyle({ theme: e.target.value })}>{['sage', 'lavender', 'peach', 'sky'].map((x) => <option key={x}>{x}</option>)}</select></label>
-        <label>Layout<select value={style.layout} onChange={(e) => restyle({ layout: e.target.value })}>{['stack', 'grid', 'journal'].map((x) => <option key={x}>{x}</option>)}</select></label>
-        <div className="row">
-          <button onClick={() => save('found', { value: !data.found })}>Discoverable: {data.found ? 'on' : 'off'}</button>
-          <button onClick={onPreview}>See comments and reactions</button>
-        </div>
+        <Look style={style} restyle={restyle} />
+        <button onClick={onPreview}>See comments and reactions</button>
       </details>
+
+      <Privacy data={data} save={save} csrf={csrf} toast={toast} />
 
       <h2>Interests</h2>
       {chips}
@@ -77,12 +78,13 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
         <button className="go">Save thought</button>
       </form>
       <div className="posts">
-        {data.posts.map((p) => <div className="card" key={p.id}><p>{p.text}</p><small>{p.vis}</small> <button className="text" onClick={() => save('delete-thought', { id: p.id })} data-confirm="Delete this? It can’t be undone.">Delete</button></div>)}
+        {data.posts.map((p) => <Thought key={p.id} post={p} csrf={csrf} toast={toast} reload={reload} onDelete={() => save('delete-thought', { id: p.id })} />)}
       </div>
 
       <h2>Memories</h2>
+      <NewMemory csrf={csrf} toast={toast} reload={async () => { await reload(); setStyle({ ...(await call('/style')), v: style.v }) }} />
       {!data.found && <p>Shared memories appear to others only when Discoverable is on.</p>}
-      {!data.mem.length && <p>Attend a plan and your first memory appears here.</p>}
+      {!data.mem.length && <p>Attend a plan, or add one above.</p>}
       <MemoryAlbum memories={data.mem} />
       {data.mem.map((m) => (
         <form className="card" id={`memory-${m.id}`} key={m.id} onSubmit={(e) => { e.preventDefault(); save('memory', { id: m.id, text: e.currentTarget.note.value }, 'Memory saved') }}>

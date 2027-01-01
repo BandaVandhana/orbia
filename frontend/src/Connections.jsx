@@ -6,6 +6,8 @@ export default function Connections({ csrf, onVisit }) {
   const [chat, setChat] = useState(null)
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState('')
+  const [previews, setPreviews] = useState({})
+  useEffect(() => { call('/previews').then((r) => setPreviews(r.previews)).catch(() => {}) }, [])
 
   const run = useCallback(async (path, body) => {
     try {
@@ -58,7 +60,12 @@ export default function Connections({ csrf, onVisit }) {
 
   const card = (p) => (
     <div className="card" key={p.id}>
-      <b>{p.name}</b>
+      <div className={`who-line theme-${previews[p.id]?.theme || 'sage'}`}>
+        {previews[p.id]?.avatar && <img className="avatar small" src={`/api/people/${p.id}/avatar`} alt="" />}
+        <b>{p.name}</b>
+      </div>
+      {previews[p.id]?.bio && <p>{previews[p.id].bio}</p>}
+      {previews[p.id]?.thoughts.map((t) => <p key={t}><small>“{t}”</small></p>)}
       <p>{p.common.length ? `You both like ${p.common.join(', ')}` : 'No shared interests yet'}</p>
       <div className="row">
         {p.canRequest && <button className="go" onClick={() => act(p.id, 'request')}>Connect</button>}

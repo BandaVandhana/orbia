@@ -152,3 +152,43 @@ def test_signups_are_limited_but_failures_are_free(limits):
         assert User(password="weak").signup.status_code == 400
     codes = [User().signup.status_code for _ in range(12)]
     assert codes.count(429) >= 2
+
+# --- private and discoverable corner ---
+
+def corner_with_content():
+    owner, viewer = User(), User()
+    for vis in ("Only me", "Public"):
+        owner.post("/corner/thought", text=vis, vis=vis)
+    return owner, viewer, owner.get("/style").json["id"]
+
+
+def test_private_user_is_invisible():
+    owner, viewer, owner_id = corner_with_content()
+    assert viewer.get(f"/people/{owner_id}").status_code == 404
+    assert str(owner_id) not in viewer.get("/previews").json["previews"]
+    assert owner.get("/corner-preview/public").json["visible"] is False
+
+
+def test_discoverable_user_shows_only_shared_things():
+    owner, viewer, owner_id = corner_with_content()
+    owner.post("/corner/found", value=True)
+    assert viewer.get("/previews").json["previews"][str(owner_id)]["thoughts"] == ["Public"]
+    assert owner.get("/corner-preview/public").json["posts"] == ["Public"]
+
+
+def test_comments_can_be_turned_off():
+    owner, viewer, owner_id = corner_with_content()
+    owner.post("/corner/found", value=True)
+    thought = viewer.get(f"/people/{owner_id}").json["posts"][0]["id"]
+    owner.post("/corner-prefs", comments=False)
+    assert viewer.post(f"/thoughts/{thought}/comment", text="hi").status_code == 403
+
+
+def test_edit_thought_and_add_memory():
+    owner, other = User(), User()
+    thought = owner.post("/corner/thought", text="a", vis="Public").json["posts"][0]["id"]
+    assert other.post(f"/thought-edit/{thought}", text="x", vis="Public").status_code == 404
+    assert owner.post(f"/thought-edit/{thought}", text="b", vis="Only me").status_code == 200
+    assert owner.post("/memory-new", title="Rain", day="2026-01-05").status_code == 200
+    memory = owner.get("/corner").json["mem"][0]["id"]
+    assert owner.get("/style").json["dates"][str(memory)] == "2026-01-05"

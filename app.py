@@ -16,6 +16,7 @@ from communities import register as register_communities
 from outings import register as register_outings
 from memories import register as register_memories
 from account import register as register_account
+from corner_plus import register as register_corner_plus
 from hardening import register as register_hardening
 from migrate import upgrade
 
@@ -233,6 +234,7 @@ register_communities(app, db, current_user)
 register_outings(app, db, current_user)
 register_memories(app, db, current_user)
 register_account(app, db, current_user)
+register_corner_plus(app, db, current_user)
 register_hardening(app)
 
 with app.app_context():
