@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 
 from flask import abort, jsonify, request
+from sqlalchemy import event
 
 
 def register(app, db, current_user):
@@ -25,6 +26,18 @@ def register(app, db, current_user):
         plan_id = db.Column(db.Integer, primary_key=True)
         user_id = db.Column(db.Integer, primary_key=True)
         present = db.Column(db.Boolean, nullable=False)
+
+    class Removed(db.Model):  # people a host took off a plan
+        plan_id = db.Column(db.Integer, primary_key=True)
+        user_id = db.Column(db.Integer, primary_key=True)
+
+    app.extensions["was_removed"] = lambda plan_id, user_id: db.session.get(Removed, (plan_id, user_id)) is not None
+
+    @event.listens_for(Plan, "after_delete")
+    def forget(mapper, connection, plan):  # every way of deleting a plan clears its extras
+        for name in ("outing_detail", "plan_pin", "attendance", "removed", "outing"):
+            table = db.metadata.tables[name]
+            connection.execute(table.delete().where(table.c.plan_id == plan.id))
 
     def me():
         return current_user() or abort(401)
@@ -136,6 +149,11 @@ def register(app, db, current_user):
         elif action == "attendance" and own and started(plan):
             join = next((j for j in plan.joins if j.user_id == data.get("user") and j.status != "pending"), None) or abort(404)
             db.session.merge(Attendance(plan_id=plan.id, user_id=join.user_id, present=data.get("present") is True))
+        elif action == "remove" and own and not started(plan):
+            join = next((j for j in plan.joins if j.user_id == data.get("user") and j.status != "pending"), None) or abort(404)
+            notify(join.user_id, f"The host removed you from {plan.title}.")
+            db.session.merge(Removed(plan_id=plan.id, user_id=join.user_id))
+            db.session.delete(join)
         elif action == "leave":
             join = Join.query.filter_by(plan_id=plan.id, user_id=user.id).first() or abort(404)
             if join.status == "attended":
@@ -148,11 +166,6 @@ def register(app, db, current_user):
             for join in plan.joins:
                 notify(join.user_id, f"Cancelled: {plan.title}. Please don't travel to it."
                        + (f" Reason: {reason}" if reason else ""))
-            OutingDetail.query.filter_by(plan_id=plan.id).delete()
-            Attendance.query.filter_by(plan_id=plan.id).delete()
-            PlanPin.query.filter_by(plan_id=plan.id).delete()
-            links = db.metadata.tables["outing"]
-            db.session.execute(links.delete().where(links.c.plan_id == plan.id))
             db.session.delete(plan)
         else:
             abort(400)

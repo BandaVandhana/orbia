@@ -1,5 +1,6 @@
 """Community pages, member lists, discussions, outings and moderation."""
 import os
+from datetime import datetime, timedelta, timezone
 
 from flask import abort, jsonify, request
 
@@ -55,6 +56,17 @@ def register(app, db, current_user):
         return (db.session.get(Membership, (user.id, community.name)) is not None
                 and db.session.get(CommunityBan, (community.id, user.id)) is None)
 
+    def is_banned(user_id, name):
+        community = Community.query.filter_by(name=name).first()
+        return bool(community and db.session.get(CommunityBan, (community.id, user_id)))
+
+    app.extensions["is_banned"] = is_banned
+
+    def upcoming(community, user):  # plan times are India time
+        now = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%dT%H:%M")
+        plans = (db.session.get(Plan, o.plan_id) for o in Outing.query.filter_by(community_id=community.id))
+        return sorted((p for p in plans if p and p.when >= now and not hidden(user, p.host_id)), key=lambda p: p.when)
+
     def sync():
         """Create pages for the preset groups and any already joined."""
         have = {c.name for c in Community.query}
@@ -65,10 +77,17 @@ def register(app, db, current_user):
 
     def index(user):
         sync()
-        return jsonify({"list": [
-            {"id": c.id, "name": c.name, "about": c.about, "joined": is_member(c, user),
+        mine = [i.name for i in user.interests]
+        found = [
+            {"match": [i for i in mine if i.lower() in f"{c.name} {c.about}".lower()
+                       or (i, c.name) in (("Photography", "Slow Shutter Circle"), ("Books", "Quiet Pages"),
+                                          ("Board games", "Table for Six"), ("Art", "Sketch Together"),
+                                          ("Nature", "Green Mornings"), ("Food", "Shared Plates"))],
+             "upcoming": len(upcoming(c, user)), "id": c.id, "name": c.name, "about": c.about, "joined": is_member(c, user),
              "count": Membership.query.filter_by(name=c.name).count()}
-            for c in Community.query.order_by(Community.name)]})
+            for c in Community.query.order_by(Community.name)]
+        found.sort(key=lambda c: (-len(c["match"]), -c["upcoming"]))
+        return jsonify({"list": found})
 
     def page(community, user):
         member, mod = is_member(community, user), can_moderate(community, user)
@@ -86,9 +105,7 @@ def register(app, db, current_user):
             posts = [{**show(p), "replies": [show(r) for r in rows if r.parent_id == p.id and not hidden(user, r.user_id)]}
                      for p in reversed(rows) if p.parent_id is None and not hidden(user, p.user_id)]
         outings = []
-        for o in Outing.query.filter_by(community_id=community.id):
-            plan = db.session.get(Plan, o.plan_id)
-            if plan and not hidden(user, plan.host_id):
+        for plan in upcoming(community, user):
                 join = next((j for j in plan.joins if j.user_id == user.id), None)
                 outings.append({"id": plan.id, "title": plan.title, "when": plan.when,
                                 "area": plan.place.area if plan.place else "",
@@ -97,7 +114,9 @@ def register(app, db, current_user):
             "id": community.id, "name": community.name, "about": community.about, "rules": community.rules,
             "member": member, "mod": mod, "banned": db.session.get(CommunityBan, (community.id, user.id)) is not None,
             "count": Membership.query.filter_by(name=community.name).count(),
-            "members": members, "posts": posts, "outings": outings}})
+            "members": members, "posts": posts,
+            "removed": [{"id": b.user_id, "name": db.session.get(User, b.user_id).name}
+                        for b in CommunityBan.query.filter_by(community_id=community.id)] if mod else [], "outings": outings}})
 
     def text_of(key, limit):
         return str(request.get_json().get(key, "")).strip()[:limit]
@@ -133,10 +152,12 @@ def register(app, db, current_user):
             Membership.query.filter_by(user_id=user.id, name=community.name).delete()
         elif action == "post" and is_member(community, user) and text_of("text", 500):
             parent = db.session.get(CommunityPost, data["parent"]) if data.get("parent") else None
-            if parent and (parent.community_id != cid or parent.parent_id):
+            if parent and (parent.community_id != cid or parent.parent_id or hidden(user, parent.user_id)):
                 abort(400)
             db.session.add(CommunityPost(community_id=cid, user_id=user.id, text=text_of("text", 500),
                                          parent_id=parent.id if parent else None))
+            if parent and parent.user_id != user.id:
+                app.extensions["notify"](parent.user_id, f"{user.name} replied to your post in {community.name}.")
         elif action in ("delete", "report"):
             post = db.session.get(CommunityPost, data.get("post"))
             if not post or post.community_id != cid or not (is_member(community, user) or mod):
@@ -152,6 +173,8 @@ def register(app, db, current_user):
             target = db.session.get(User, data.get("user")) or abort(404)
             Membership.query.filter_by(user_id=target.id, name=community.name).delete()
             db.session.merge(CommunityBan(community_id=cid, user_id=target.id))
+        elif action == "unban" and mod:
+            CommunityBan.query.filter_by(community_id=cid, user_id=data.get("user")).delete()
         elif action == "edit" and mod and text_of("about", 300):
             community.about, community.rules = text_of("about", 300), text_of("rules", 500)
         elif action == "outing" and is_member(community, user):

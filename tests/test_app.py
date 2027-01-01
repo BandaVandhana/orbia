@@ -192,3 +192,66 @@ def test_edit_thought_and_add_memory():
     assert owner.post("/memory-new", title="Rain", day="2026-01-05").status_code == 200
     memory = owner.get("/corner").json["mem"][0]["id"]
     assert owner.get("/style").json["dates"][str(memory)] == "2026-01-05"
+
+def test_removed_member_cannot_rejoin_and_can_be_allowed_back():
+    owner, guest = User(), User()
+    name = f"Circle {next(names)}"
+    made = owner.post("/communities", name=name, about="x").json["list"]
+    cid = next(c["id"] for c in made if c["name"] == name)
+    guest.post(f"/communities/{cid}/join")
+    gid = guest.get("/me").json["id"] if "id" in guest.get("/me").json else guest.get("/style").json["id"]
+    assert owner.post(f"/communities/{cid}/remove-member", user=gid).status_code == 200
+    assert guest.post("/corner/community", text=name).status_code == 403
+    owner.post(f"/communities/{cid}/unban", user=gid)
+    assert guest.post(f"/communities/{cid}/join").json["page"]["member"]
+
+
+def test_unread_messages_and_blocking():
+    a, b = User(), User()
+    aid, bid = a.get("/style").json["id"], b.get("/style").json["id"]
+    b.post("/corner/found", value=True)
+    assert a.post(f"/connections/{bid}/request").status_code == 200
+    b.post(f"/connections/{aid}/accept")
+    a.post(f"/dm/{bid}", text="hi")
+    unread = lambda: next(p["unread"] for p in b.get("/connections").json["people"] if p["id"] == aid)
+    assert unread() == 1
+    b.get(f"/dm/{aid}")
+    assert unread() == 0
+    b.post(f"/connections/{aid}/block")
+    assert a.get(f"/dm/{bid}").status_code == 404
+    assert a.post(f"/connections/{bid}/request").status_code == 404
+
+
+def test_outing_journey_from_creation_to_memory():
+    host, guest, other = User(), User(), User()
+    plan = host_plan(host)
+    host.post(f"/outings/{plan}/details", lat="12.97", lng="77.6")
+    gid = guest.get("/style").json["id"]
+    extra = lambda user: user.get("/outings").json["extras"][str(plan)]
+    guest.post(f"/plans/{plan}/join")
+    assert extra(guest)["pin"] is None
+    assert guest.get(f"/plans/{plan}/messages").status_code == 404
+    join = seen_by(host, plan)["requests"][0]["id"]
+    assert host.post(f"/joins/{join}/approve").status_code == 200
+    assert seen_by(guest, plan)["where"] == "Secret gate"
+    assert extra(guest)["pin"] and extra(other)["pin"] is None
+    assert guest.post(f"/plans/{plan}/messages", text="see you").status_code == 200
+    assert guest.post(f"/plans/{plan}/attended").status_code == 409  # not started yet
+    assert host.post(f"/plans/{plan}/edit", when="2020-01-01T09:00").status_code == 400
+    assert host.post(f"/outings/{plan}/remove", user=gid).status_code == 200
+    assert seen_by(guest, plan)["where"] is None
+    assert guest.post(f"/plans/{plan}/join").status_code == 403
+    assert host.post(f"/plans/{plan}/cancel").status_code == 200
+    assert str(plan) not in other.get("/outings").json["extras"]
+
+
+def test_full_and_past_plans_are_refused():
+    host = User()
+    assert host.post("/plans", title="Old", t="Art", when="2020-01-01T09:00", where="x",
+                     size="4", area="Indiranagar").status_code == 400
+    plan = host_plan(host)
+    host.post(f"/plans/{plan}/edit", size="4")
+    for guest in [User() for _ in range(3)]:
+        guest.post(f"/plans/{plan}/join")
+        host.post(f"/joins/{seen_by(host, plan)['requests'][-1]['id']}/approve")
+    assert User().post(f"/plans/{plan}/join").status_code == 409

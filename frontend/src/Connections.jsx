@@ -7,6 +7,7 @@ export default function Connections({ csrf, onVisit }) {
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState('')
   const [previews, setPreviews] = useState({})
+  const [query, setQuery] = useState('')
   useEffect(() => { call('/previews').then((r) => setPreviews(r.previews)).catch(() => {}) }, [])
 
   const run = useCallback(async (path, body) => {
@@ -67,18 +68,20 @@ export default function Connections({ csrf, onVisit }) {
       {previews[p.id]?.bio && <p>{previews[p.id].bio}</p>}
       {previews[p.id]?.thoughts.map((t) => <p key={t}><small>“{t}”</small></p>)}
       <p>{p.common.length ? `You both like ${p.common.join(', ')}` : 'No shared interests yet'}</p>
+      {p.circles.length > 0 && <p><small>Both in {p.circles.join(', ')}</small></p>}
       <div className="row">
         {p.canRequest && <button className="go" onClick={() => act(p.id, 'request')}>Connect</button>}
         {p.status === 'sent' && <><small>Request sent</small><button onClick={() => act(p.id, 'remove')}>Withdraw</button></>}
         {p.status === 'incoming' && <><button className="go" onClick={() => act(p.id, 'accept')}>Accept</button><button onClick={() => act(p.id, 'decline')}>Decline</button></>}
-        {p.status === 'connected' && <><button className="go" onClick={() => setChat(p)}>Message</button><button onClick={() => act(p.id, 'remove')} data-confirm="Disconnect from this person?">Disconnect</button></>}
+        {p.status === 'connected' && <><button className="go" onClick={() => setChat(p)}>Message{p.unread > 0 && ` (${p.unread} new)`}</button><button onClick={() => act(p.id, 'remove')} data-confirm="Disconnect from this person?">Disconnect</button></>}
         {p.visitable && <button onClick={() => onVisit(p.id)}>Visit corner</button>}
         <button className="text" onClick={() => act(p.id, 'block')} data-confirm="Block this person? You won’t see each other.">Block</button>
       </div>
     </div>
   )
   const section = (title, list) => list.length > 0 && <><h2>{title}</h2>{list.map(card)}</>
-  const by = (s) => info.people.filter((p) => p.status === s)
+  const q = query.trim().toLowerCase()
+  const by = (s) => info.people.filter((p) => p.status === s && [p.name, ...p.common, ...p.circles].join(' ').toLowerCase().includes(q))
 
   return (
     <>
@@ -89,6 +92,7 @@ export default function Connections({ csrf, onVisit }) {
           {['Everyone', 'My communities', 'Nobody'].map((x) => <option key={x}>{x}</option>)}
         </select>
       </label>
+      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, shared interest or community" aria-label="Search people" />
       {section('Requests for you', by('incoming'))}
       {section('Your connections', by('connected'))}
       {section('Discover', [...by('none'), ...by('sent')])}

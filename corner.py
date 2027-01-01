@@ -111,6 +111,8 @@ def register(app, db, current_user):
             row = db.session.get(Membership, (user.id, text))
             if row:
                 db.session.delete(row)
+            elif app.extensions["is_banned"](user.id, text):
+                return jsonify({"error": "A moderator removed you from this community."}), 403
             else:
                 db.session.add(Membership(user_id=user.id, name=text))
         elif action == "thought" and text and data.get("vis") in ("Only me", "My communities", "Public"):

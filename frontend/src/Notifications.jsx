@@ -1,13 +1,14 @@
 import { useState } from 'react'
 
 const KINDS = {
+  Communities: /replied to your post/i,
   Messages: /message/i,
   Connections: /connect/i,
   Comments: /comment/i,
   Outings: /./,
 }
 const kindOf = (text) => Object.keys(KINDS).find((k) => KINDS[k].test(text))
-const TARGET = { Messages: 'people', Connections: 'people', Comments: 'corner', Outings: 'plans' }
+const TARGET = { Communities: 'groups', Messages: 'people', Connections: 'people', Comments: 'corner', Outings: 'plans' }
 
 export default function Notifications({ notices, onRead, onClear, onOpen }) {
   const [filter, setFilter] = useState('All')

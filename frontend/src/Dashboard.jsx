@@ -79,6 +79,10 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const [filter, setFilter] = useState('All')
   const [area, setArea] = useState('All areas')
   const [soon, setSoon] = useState(false)
+  const [query, setQuery] = useState('')
+  const [spot, setSpot] = useState('')
+  const [open, setOpen] = useState(false)
+  const [free, setFree] = useState(false)
   const [toast, setToast] = useState('')
 
   const [server, setServer] = useState({ plans: [], blocked: [] })
@@ -172,6 +176,8 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
               e.preventDefault()
               if (await api(`/plans/${p.id}/edit`, Object.fromEntries(new FormData(e.currentTarget)))) setToast('Plan updated')
             }}>
+              <input name="title" defaultValue={p.title} maxLength={80} aria-label="New title" />
+              <select name="size" defaultValue={p.size} aria-label="Group size"><option>4</option><option>6</option><option>10</option></select>
               <input name="when" type="datetime-local" defaultValue={p.when} aria-label="New day and time" />
                 <input name="where" defaultValue={p.where} maxLength={120} aria-label="New meeting place" />
               <button>Save changes</button>
@@ -192,9 +198,13 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
             </>
           ) : (
             <>
-              {!state && <button className="go" onClick={() => act(`/plans/${p.id}/join`, 'Request sent')}>Request to join</button>}
+              {!state && (extras[p.id]?.started || extras[p.id]?.spots === 0
+                ? <small>{extras[p.id].started ? 'Already started' : 'Full'}</small>
+                : <button className="go" onClick={() => act(`/plans/${p.id}/join`, 'Request sent')}>Request to join</button>)}
               {state === 'pending' && <small>Waiting for the host</small>}
-              {state === 'approved' && <button className="go" onClick={() => attended(p)}>I attended</button>}
+              {state === 'approved' && (extras[p.id]?.started
+                ? <button className="go" onClick={() => attended(p)}>I attended</button>
+                : <small>You’re in</small>)}
               {state === 'attended' && <small>Attended</small>}
               <button onClick={() => act(`/plans/${p.id}/report`, `${p.host} reported and blocked`)} data-confirm="Report and block this host?">Report and block host</button>
             </>
@@ -207,7 +217,12 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
   const shown = server.plans.filter((p) => {
     const ahead = new Date(p.when) - Date.now()
+    const info = extras[p.id]
     return (filter === 'All' || p.t === filter)
+      && (p.own || p.status || !(ahead <= 0))
+      && `${p.title} ${p.t} ${p.area} ${p.host} ${info?.about || ''}`.toLowerCase().includes(query.trim().toLowerCase())
+      && (!open || info?.spots > 0)
+      && (!free || info?.cost === 'Free' || info?.cost === '')
       && (area === 'All areas' || p.area === area)
       && (!soon || (ahead > 0 && ahead < 7 * 86400000))
   })
@@ -259,12 +274,15 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
           {picks.length > 0 && <h2>Picked for you</h2>}
           {picks.map(({ p, why }) => <div key={p.id}><small>Because {why.join(' and ')}</small>{planCard(p)}</div>)}
           <h2>Places to explore</h2>
-          {Object.entries(PLACES).map(([area, list]) => (
+          <input value={spot} onChange={(e) => setSpot(e.target.value)} placeholder="Search places or activities" aria-label="Search places" />
+          {Object.entries(PLACES).map(([area, all]) => [area, all.filter((x) => `${area} ${x.join(' ')}`.toLowerCase().includes(spot.trim().toLowerCase()))]).filter(([, list]) => list.length).map(([area, list]) => (
             <details className="card" key={area}>
               <summary>{area}</summary>
               {list.map(([name, ideas]) => (
                 <div className="row" key={name}>
-                  <span><b>{name}</b><br /><small>{ideas}</small></span>
+                  <span><b>{name}</b><br /><small>{ideas}</small><br />
+                    <small><a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(`${name}, Bengaluru`)}`} target="_blank" rel="noreferrer">View on map</a>
+                      {' · '}{server.plans.filter((p) => p.where === name && new Date(p.when) > Date.now()).length} upcoming plans of yours here</small></span>
                   <button onClick={() => { setVenue({ area, where: name }); setTab('host'); window.scrollTo(0, 0) }}>Host here</button>
                 </div>
               ))}
@@ -288,8 +306,13 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
         <>
           <h1>Plans</h1>
           <div className="row">{['All', ...interests].map((t) => <button key={t} className={filter === t ? 'chip selected' : 'chip'} onClick={() => setFilter(t)}>{t}</button>)}</div>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search plans" aria-label="Search plans" />
           <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">{['All areas', ...AREAS].map((a) => <option key={a}>{a}</option>)}</select>
-          <div className="row"><button className={soon ? 'chip selected' : 'chip'} aria-pressed={soon} onClick={() => setSoon(!soon)}>Next 7 days</button></div>
+          <div className="row"><button className={soon ? 'chip selected' : 'chip'} aria-pressed={soon} onClick={() => setSoon(!soon)}>Next 7 days</button>
+            <button className={open ? 'chip selected' : 'chip'} aria-pressed={open} onClick={() => setOpen(!open)}>Has spots</button>
+            <button className={free ? 'chip selected' : 'chip'} aria-pressed={free} onClick={() => setFree(!free)}>Free</button>
+            {area !== 'All areas' && <button className="chip" onClick={() => setArea('All areas')}>Show all areas</button>}
+          </div>
           <PlanMap plans={shown} onPick={setArea} />
           {shown.map(planCard)}
           {!loaded && <Loading label="Loading plans" />}

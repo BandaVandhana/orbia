@@ -24,6 +24,7 @@ export default function OutingInfo({ plan, info, onAct, onVisit }) {
             <div className="row" key={p.id}>
               {p.visitable ? <button className="text" onClick={() => onVisit(p.id)}>{p.name}</button> : <span>{p.name}</span>}
               {'present' in p && <small>{p.present ? 'Attended' : 'Didn’t make it'}</small>}
+              {plan.own && !info.started && <button className="text" onClick={() => onAct(plan.id, 'remove', { user: p.id })} data-confirm="Remove this person? They can’t rejoin this plan.">Remove</button>}
               {plan.own && info.started && (
                 <>
                   <button onClick={() => onAct(plan.id, 'attendance', { user: p.id, present: true })}>Came</button>

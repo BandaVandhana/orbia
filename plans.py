@@ -67,6 +67,24 @@ def register(app, db, current_user):
     def me():
         return current_user() or abort(401)
 
+    def india_now():  # plan times are entered in India time
+        return datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=5, minutes=30)
+
+    def past(when):
+        try:
+            return datetime.fromisoformat(when) <= india_now()
+        except ValueError:
+            return False  # older plans may hold free text
+
+    def bad_time(when):
+        try:
+            return datetime.fromisoformat(when).replace(tzinfo=None) <= india_now()
+        except (ValueError, TypeError):
+            return True
+
+    def full(plan):
+        return sum(j.status != "pending" for j in plan.joins) >= plan.size - 1
+
     def hidden_ids(user):
         return ({s.user_id for s in Suspended.query}
                 | {b.blocked_id for b in Block.query.filter_by(blocker_id=user.id)}
@@ -155,7 +173,21 @@ def register(app, db, current_user):
         data = request.get_json()
         when = str(data.get("when", "")).strip()[:60]
         where = str(data.get("where", "")).strip()[:120]
+        title = str(data.get("title", "")).strip()[:80]
+        size = str(data.get("size", ""))
+        if when and when != plan.when and bad_time(when):
+            return jsonify({"error": "Pick a day and time in the future."}), 400
+        if size and size not in ("4", "6", "10"):
+            return jsonify({"error": "Pick a group size."}), 400
+        if size and sum(j.status != "pending" for j in plan.joins) > int(size) - 1:
+            return jsonify({"error": "More people are already going than that size allows."}), 409
         changed = []
+        if title and title != plan.title:
+            plan.title = title
+            changed.append("title")
+        if size and int(size) != plan.size:
+            plan.size = int(size)
+            changed.append("group size")
         if when and when != plan.when:
             plan.when = when
             changed.append("time")
@@ -164,6 +196,8 @@ def register(app, db, current_user):
             changed.append("meeting place")
         if changed:
             plan.updates.append(PlanUpdate(text=f"The host changed the {' and '.join(changed)}."))
+            for join in plan.joins:
+                app.extensions["notify"](join.user_id, f"{plan.title} was updated by the host.")
             db.session.commit()
         return listing(user)
 
@@ -203,6 +237,8 @@ def register(app, db, current_user):
         area = data.get("area")
         if area not in AREAS:
             return jsonify({"error": "Pick an area."}), 400
+        if bad_time(text["when"]):
+            return jsonify({"error": "Pick a day and time in the future."}), 400
         db.session.add(Plan(place=PlanArea(area=area), host_id=user.id, title=text["title"][:80], topic=text["t"][:30],
                             when=text["when"][:60], where=text["where"][:120], size=int(size)))
         db.session.commit()
@@ -215,10 +251,18 @@ def register(app, db, current_user):
         own = plan.host_id == user.id
         join = Join.query.filter_by(plan_id=plan.id, user_id=user.id).first()
         if action == "join" and not own and not join:
+            if past(plan.when):
+                return jsonify({"error": "This plan has already started."}), 409
+            if full(plan):
+                return jsonify({"error": "This plan is full."}), 409
+            if app.extensions["was_removed"](plan.id, user.id):
+                return jsonify({"error": "The host removed you from this plan."}), 403
             db.session.add(Join(plan_id=plan.id, user_id=user.id))
         elif action == "leave" and join and join.status in ("pending", "approved"):
             db.session.delete(join)
         elif action == "attended" and join and join.status == "approved":
+            if not past(plan.when):
+                return jsonify({"error": "You can mark this once the plan starts."}), 409
             join.status = "attended"
             app.extensions["remember"](user, plan)
         elif action == "cancel" and own:

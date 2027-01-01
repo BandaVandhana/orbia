@@ -7,6 +7,7 @@ export default function Communities({ csrf }) {
   const [openId, setOpenId] = useState(null)
   const [page, setPage] = useState(null)
   const [status, setStatus] = useState('')
+  const [query, setQuery] = useState('')
 
   const run = useCallback(async (path, body) => {
     try {
@@ -48,10 +49,12 @@ export default function Communities({ csrf }) {
             <button className="go">Create</button>
           </form>
         </details>
-        {list.map((c) => (
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search communities" aria-label="Search communities" />
+        {list.filter((c) => `${c.name} ${c.about}`.toLowerCase().includes(query.trim().toLowerCase())).map((c) => (
           <div className="card" key={c.id}>
             <h3>{c.name}</h3><p>{c.about}</p>
-            <small>{c.count} {c.count === 1 ? 'member' : 'members'}{c.joined ? ' · Joined ✓' : ''}</small>
+            <small>{c.count} {c.count === 1 ? 'member' : 'members'}{c.joined ? ' · Joined ✓' : ''}{c.upcoming > 0 && ` · ${c.upcoming} upcoming`}</small>
+            {c.match.length > 0 && <p><small>Matches your interest in {c.match.join(', ')}</small></p>}
             <div className="row"><button onClick={() => { setPage(null); setOpenId(c.id); window.scrollTo(0, 0) }}>Open</button></div>
           </div>
         ))}
@@ -107,7 +110,7 @@ export default function Communities({ csrf }) {
               : <button className="go" onClick={async () => { if (await run(`/plans/${o.id}/join`, {})) run(`/communities/${openId}`) }}>Request to join</button>}
         </div>
       ))}
-      {!page.outings.length && <p>No outings yet.</p>}
+      {!page.outings.length && <p>No upcoming outings.</p>}
       {page.member && (
         <details className="card">
           <summary>Create an outing</summary>
@@ -144,11 +147,15 @@ export default function Communities({ csrf }) {
         </div>
       ))}
 
+      {page.removed.length > 0 && <h2>Removed members</h2>}
+      {page.removed.map((m) => (
+        <div className="row" key={m.id}>{m.name}<button className="text" onClick={() => act('unban', { user: m.id })}>Allow back</button></div>
+      ))}
       {page.members.length > 0 && <h2>Members</h2>}
       {page.members.map((m) => (
         <div className="row" key={m.id}>
           {m.name}
-          {page.mod && <button className="text" onClick={() => act('remove-member', { user: m.id })} data-confirm="Remove this?">Remove</button>}
+          {page.mod && <button className="text" onClick={() => act('remove-member', { user: m.id })} data-confirm="Remove this member? They can’t rejoin unless you allow it.">Remove</button>}
         </div>
       ))}
     </>

@@ -25,6 +25,16 @@ def register(app, db, current_user):
         user_id = db.Column(db.ForeignKey("user.id"), primary_key=True)
         requests = db.Column(db.String(20), nullable=False)
 
+    class DirectRead(db.Model):  # newest message from other_id that user_id has seen
+        user_id = db.Column(db.Integer, primary_key=True)
+        other_id = db.Column(db.Integer, primary_key=True)
+        last_id = db.Column(db.Integer, nullable=False)
+
+    def unread(user_id, other_id):
+        row = db.session.get(DirectRead, (user_id, other_id))
+        return DirectMessage.query.filter(DirectMessage.sender_id == other_id, DirectMessage.to_id == user_id,
+                                          DirectMessage.id > (row.last_id if row else 0)).count()
+
     def me():
         return current_user() or abort(401)
 
@@ -75,8 +85,10 @@ def register(app, db, current_user):
             other = db.session.get(User, other_id)
             people.append({"id": other.id, "name": other.name, "status": status, "visitable": visible,
                            "common": sorted(mine & {i.name for i in other.interests}),
+                           "circles": sorted(groups(user.id) & groups(other.id)) if visible else [],
+                           "unread": unread(user.id, other.id) if status == "connected" else 0,
                            "canRequest": status == "none" and may_request(user, other)})
-        people.sort(key=lambda p: (-len(p["common"]), p["name"].lower()))
+        people.sort(key=lambda p: (-p["unread"], -len(p["common"]), -len(p["circles"]), p["name"].lower()))
         blocked = [{"id": b.blocked_id, "name": db.session.get(User, b.blocked_id).name}
                    for b in Block.query.filter_by(blocker_id=user.id)]
         return jsonify({"people": people, "blocked": blocked, "requests": who_can_ask(user.id)})
@@ -145,6 +157,11 @@ def register(app, db, current_user):
             db.and_(DirectMessage.sender_id == user.id, DirectMessage.to_id == other_id),
             db.and_(DirectMessage.sender_id == other_id, DirectMessage.to_id == user.id))
         ).order_by(DirectMessage.id.desc()).limit(100).all()
+        newest = next((m.id for m in rows if m.sender_id == other_id), None)
+        seen = db.session.get(DirectRead, (user.id, other_id))
+        if newest and (not seen or seen.last_id < newest):
+            db.session.merge(DirectRead(user_id=user.id, other_id=other_id, last_id=newest))
+            db.session.commit()
         return jsonify({"messages": [{"id": m.id, "text": m.text, "own": m.sender_id == user.id}
                                      for m in reversed(rows)]})
 
