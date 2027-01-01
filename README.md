@@ -6,15 +6,17 @@ ORBIA is a social discovery platform where you build a personal corner, find peo
 
 ## Features
 
+- **Onboarding:** interests, a privacy explanation, suggested communities and people, and a first action.
 - **Story landing page:** a scroll-driven animated introduction.
 - **Personal corner:** profile and cover images, layouts, app-wide themes, editable thoughts, and dated memories with photos, added by hand or from a plan you attended. A setup checklist guides new users.
-- **People:** opt-in public corners, shared interests, profile previews, reactions, comments, connection requests and direct messages.
-- **Communities:** dedicated pages, discussions, member lists, outings and moderator tools.
-- **Explore and outings:** suggested places, recommendations with reasons, area map, filters and an optional meeting spot pin.
-- **Plans:** host approval, group chat, host and participant profiles, weekly repeat, attendance and cancellations.
+- **People:** opt-in public corners, shared interests, profile previews, reactions, comments, connection requests and direct messages with unread counts. Search by name, interest or community.
+- **Communities:** dedicated pages, discussions, member lists, upcoming outings, interest matches, search, and moderator tools including removal and reinstatement.
+- **Explore and outings:** suggested places, recommendations with reasons, area map, search and filters (interest, area, next 7 days, open spots, free) and an optional meeting spot pin.
+- **Plans:** host approval, group chat, host and participant profiles, editing, participant removal, weekly repeat, attendance and cancellations.
 - **Safety:** 18+ date of birth check (self-declared), report and block, login and rate limits, admin review, content removal and suspension.
 - **Memory albums:** multiple photos with a full-screen viewer, and who went and where (visible only to you).
-- **Notification centre:** connections, outings, comments and messages, with filters and unread counts.
+- **Notification centre:** connections, outings, comments and messages, with filters and unread counts. Some categories can be muted; outing notices are always sent.
+- **Feedback and metrics:** in-app tester feedback and an admin page with aggregate engagement counts.
 - **Account:** change password or permanently delete your account.
 - **Navigation:** text-only bottom bar, with a light/dark toggle and a settings menu (account and log out) at the top right.
 - **Also:** mobile layout, confirmation before destructive actions, inline form errors, offline notice and an error recovery screen.
@@ -28,6 +30,7 @@ ORBIA is a social discovery platform where you build a personal corner, find peo
 - Memories are private unless the owner shares them with their communities or publicly, and only discoverable corners show them.
 - Photo metadata, including location, is removed on upload.
 - Reaction counts are visible only to the author.
+- The app records which days each account was active, to count weekly and returning users.
 - You can turn comments on your corner off.
 - You can preview what others, or your community members, see on your corner.
 
@@ -57,6 +60,7 @@ flowchart TB
         out["outings.py<br/>Details & attendance"]
         mem["memories.py<br/>Albums & inbox"]
         acc["account.py<br/>Password & deletion"]
+        eng["engage.py<br/>Preferences & feedback"]
     end
 
     db[("🗄️ PostgreSQL · Neon<br/>Data & photos")]
@@ -75,7 +79,7 @@ flowchart TB
     classDef ext fill:#e0ecf4,stroke:#4d7596,color:#1f3547
 
     class landing,corner,groups,plans ui
-    class auth,plan,cor,cplus,soc,con,com,out,mem,acc api
+    class auth,plan,cor,cplus,soc,con,com,out,mem,acc,eng api
     class db data
     class user,osm,git ext
 ```
@@ -100,6 +104,7 @@ React and Vite, Flask, SQLAlchemy, Leaflet with OpenStreetMap, Pillow. SQLite fo
 | `outings.py` | Outing details, profiles, attendance, meeting pins |
 | `memories.py` | Memory details and notification centre |
 | `account.py` | Password change and account deletion |
+| `engage.py` | Notification preferences, feedback, engagement metrics |
 | `hardening.py` | Security headers, rate limits, API errors, health check |
 | `migrate.py` | Database migrations |
 | `wsgi.py`, `Dockerfile` | Production setup |
@@ -154,7 +159,7 @@ npm run build
 
 Never commit real values.
 
-The admin page is at `/admin/reports` on the Flask server. Register the admin account before sharing a deployed link.
+Admin pages are at `/admin/reports` and `/admin/metrics` on the Flask server. Register the admin account before sharing a deployed link.
 
 ## Deployment
 
