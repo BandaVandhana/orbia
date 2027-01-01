@@ -255,3 +255,15 @@ def test_full_and_past_plans_are_refused():
         guest.post(f"/plans/{plan}/join")
         host.post(f"/joins/{seen_by(host, plan)['requests'][-1]['id']}/approve")
     assert User().post(f"/plans/{plan}/join").status_code == 409
+
+def test_muted_notices_and_feedback():
+    owner, guest = User(), User()
+    name = f"Circle {next(names)}"
+    made = owner.post("/communities", name=name, about="x").json["list"]
+    cid = next(c["id"] for c in made if c["name"] == name)
+    owner.post("/prefs", Communities=False)
+    guest.post(f"/communities/{cid}/join")
+    assert not any("joined your community" in n["text"] for n in owner.get("/notices").json["notices"])
+    assert guest.post("/feedback", rating="4", text="Nice").status_code == 200
+    assert guest.post("/feedback", rating="9", text="x").status_code == 400
+    assert guest.client.get("/admin/metrics").status_code == 404

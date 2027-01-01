@@ -18,7 +18,7 @@ const COLORS = { Photography: '#d99aa8', Books: '#a99bd1', 'Board games': '#e0b1
 const CIRCLES = { Photography: 'Slow Shutter Circle', Books: 'Quiet Pages', 'Board games': 'Table for Six', Art: 'Sketch Together', Nature: 'Green Mornings', Food: 'Shared Plates' }
 const EMPTY = { bio: '', color: '', joined: [], posts: [], mem: [], found: false }
 
-export default function Dashboard({ session, tags, onTags, onLogout, themeButton, error }) {
+export default function Dashboard({ session, tags, onTags, onLogout, themeButton, error, start = 'home' }) {
   const [data, setData] = useState(EMPTY)
   const [style, setStyle] = useState({ layout: 'stack', theme: 'sage', dates: {} })
   const [person, setPerson] = useState(null)
@@ -68,7 +68,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     reader.onload = () => restyle({ kind, image: reader.result })
     reader.readAsDataURL(file)
   }
-  const [tab, setTab] = useState('home')
+  const [tab, setTab] = useState(start)
   useEffect(() => { call('/style').then((r) => setStyle({ ...r, v: Date.now() })).catch((e) => setToast(e.message)) }, [tab])
 
   // Your chosen theme colours the whole app, not just the Corner.

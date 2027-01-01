@@ -1,8 +1,25 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { call } from './social.js'
 
 export default function Settings({ csrf, onLogout }) {
   const [status, setStatus] = useState('')
+  const [prefs, setPrefs] = useState(null)
+  const [sent, setSent] = useState('')
+
+  useEffect(() => { call('/prefs').then((d) => setPrefs(d.prefs)).catch(() => {}) }, [])
+
+  async function toggle(kind) {
+    try { setPrefs((await call('/prefs', { ...prefs, [kind]: !prefs[kind] }, csrf)).prefs) } catch (e) { setSent(e.message) }
+  }
+  async function feedback(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    try {
+      await call('/feedback', Object.fromEntries(new FormData(form)), csrf)
+      form.reset()
+      setSent('Thanks, your feedback was sent.')
+    } catch (e) { setSent(e.message) }
+  }
 
   async function send(event, path, done) {
     event.preventDefault()
@@ -33,6 +50,24 @@ export default function Settings({ csrf, onLogout }) {
         <input name="password" type="password" required placeholder="Your password" aria-label="Password to delete account" autoComplete="current-password" />
         <label className="row"><input type="checkbox" required style={{ width: 'auto' }} /> I understand this can’t be undone</label>
         <button data-confirm="Permanently delete your account? This can’t be undone.">Delete my account</button>
+      </form>
+    </details>
+    {prefs && (
+      <details className="card">
+        <summary>Notifications</summary>
+        <p><small>Outing approvals, changes and cancellations are always sent.</small></p>
+        {Object.entries(prefs).map(([kind, on]) => (
+          <label className="row" key={kind}><input type="checkbox" checked={on} onChange={() => toggle(kind)} style={{ width: 'auto' }} /> {kind}</label>
+        ))}
+      </details>
+    )}
+    <details className="card">
+      <summary>Send feedback</summary>
+      {sent && <p role="status">{sent}</p>}
+      <form onSubmit={feedback}>
+        <select name="rating" aria-label="Rating out of 5" defaultValue="" required><option value="" disabled>Rating</option>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select>
+        <textarea name="text" maxLength={600} required placeholder="What worked, and what didn’t?" aria-label="Feedback" />
+        <button>Send</button>
       </form>
     </details>
     <button onClick={onLogout}>Log out</button>

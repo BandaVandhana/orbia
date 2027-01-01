@@ -41,6 +41,8 @@ def register(app, db, current_user):
         text = db.Column(db.String(200), nullable=False)
 
     def notify(user_id, text):  # saved with the caller's commit
+        if app.extensions.get("muted") and app.extensions["muted"](user_id, text):
+            return
         db.session.add(Notice(user_id=user_id, text=text[:200]))
 
     app.extensions["notify"] = notify

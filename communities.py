@@ -147,6 +147,8 @@ def register(app, db, current_user):
         mod = can_moderate(community, user)
         data = request.get_json()
         if action == "join" and not db.session.get(CommunityBan, (cid, user.id)):
+            if community.owner_id not in (None, user.id) and not is_member(community, user):
+                app.extensions["notify"](community.owner_id, f"{user.name} joined your community {community.name}.")
             db.session.merge(Membership(user_id=user.id, name=community.name))
         elif action == "leave":
             Membership.query.filter_by(user_id=user.id, name=community.name).delete()
@@ -181,6 +183,10 @@ def register(app, db, current_user):
             plan = db.session.get(Plan, data.get("plan"))
             if not plan or plan.host_id != user.id:
                 abort(404)
+            if not db.session.get(Outing, plan.id):
+                for m in Membership.query.filter_by(name=community.name):
+                    if m.user_id != user.id and not hidden(user, m.user_id):
+                        app.extensions["notify"](m.user_id, f"New outing in {community.name}: {plan.title}.")
             db.session.merge(Outing(plan_id=plan.id, community_id=cid))
         else:
             abort(400)

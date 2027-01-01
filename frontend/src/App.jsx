@@ -14,6 +14,7 @@ async function api(path, options = {}) {
   return data
 }
 
+const Welcome = lazy(() => import('./Welcome.jsx'))
 const Landing = lazy(() => import('./Landing.jsx'))
 const Dashboard = lazy(() => import('./Dashboard.jsx'))
 
@@ -22,6 +23,7 @@ function App() {
   const [screen, setScreen] = useState('loading')
   const [selected, setSelected] = useState([])
   const [error, setError] = useState('')
+  const [start, setStart] = useState('home')
   const [mode, setMode] = useState(() => localStorage.getItem('mode') || 'light')
 
   useEffect(() => {
@@ -69,7 +71,7 @@ function App() {
         body: JSON.stringify({ names: selected, csrf: session.csrf }),
       })
       setSelected(data.names)
-      setScreen('home')
+      setScreen('welcome')
     } catch (e) {
       setError(e.message)
     }
@@ -89,6 +91,7 @@ function App() {
     const data = await api('/logout', { method: 'POST', body: JSON.stringify({ csrf: session.csrf }) })
     setSession(data)
     setSelected([])
+    setStart('home')
     window.scrollTo(0, 0)
       setScreen('story')
   }
@@ -162,9 +165,14 @@ function App() {
     )
   }
 
+  if (screen === 'welcome') {
+    return <Suspense fallback={<main><Loading /></main>}>{floating}<Welcome csrf={session.csrf} onDone={(tab) => { setStart(tab); setScreen('home') }} /></Suspense>
+  }
+
   return (
     <Suspense fallback={<main><Loading /></main>}>
     <Dashboard
+      start={start}
       key={session.user}
       session={session}
       tags={selected}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 const KINDS = {
-  Communities: /replied to your post/i,
+  Communities: /replied to your post|joined your community|New outing in/i,
   Messages: /message/i,
   Connections: /connect/i,
   Comments: /comment/i,
