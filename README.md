@@ -7,16 +7,17 @@ ORBIA is a social discovery platform where you build a personal corner, find peo
 ## Features
 
 - **Story landing page:** a scroll-driven animated introduction.
-- **Personal corner:** profile and cover images, layouts, app-wide themes, thoughts, and dated memories with photos.
-- **People:** opt-in public corners, shared interests, reactions, comments, connection requests and direct messages.
+- **Personal corner:** profile and cover images, layouts, app-wide themes, editable thoughts, and dated memories with photos, added by hand or from a plan you attended. A setup checklist guides new users.
+- **People:** opt-in public corners, shared interests, profile previews, reactions, comments, connection requests and direct messages.
 - **Communities:** dedicated pages, discussions, member lists, outings and moderator tools.
 - **Explore and outings:** suggested places, recommendations with reasons, area map, filters and an optional meeting spot pin.
 - **Plans:** host approval, group chat, host and participant profiles, weekly repeat, attendance and cancellations.
 - **Safety:** 18+ date of birth check (self-declared), report and block, login and rate limits, admin review, content removal and suspension.
-- **Memory albums:** multiple photos, with who went and where (visible only to you).
+- **Memory albums:** multiple photos with a full-screen viewer, and who went and where (visible only to you).
 - **Notification centre:** connections, outings, comments and messages, with filters and unread counts.
 - **Account:** change password or permanently delete your account.
-- **Also:** light and dark modes, mobile layout.
+- **Navigation:** text-only bottom bar, with a light/dark toggle and a settings menu (account and log out) at the top right.
+- **Also:** mobile layout, confirmation before destructive actions, inline form errors, offline notice and an error recovery screen.
 
 ## Privacy
 
@@ -27,6 +28,8 @@ ORBIA is a social discovery platform where you build a personal corner, find peo
 - Memories are private unless the owner shares them with their communities or publicly, and only discoverable corners show them.
 - Photo metadata, including location, is removed on upload.
 - Reaction counts are visible only to the author.
+- You can turn comments on your corner off.
+- You can preview what others, or your community members, see on your corner.
 
 ## Architecture
 
@@ -47,6 +50,7 @@ flowchart TB
         auth["app.py<br/>Accounts & login"]
         plan["plans.py<br/>Plans, chat, safety"]
         cor["corner.py<br/>Thoughts & memories"]
+        cplus["corner_plus.py<br/>Edits & previews"]
         soc["social.py<br/>Sharing & notifications"]
         con["connections.py<br/>Requests & messages"]
         com["communities.py<br/>Groups & moderation"]
@@ -71,7 +75,7 @@ flowchart TB
     classDef ext fill:#e0ecf4,stroke:#4d7596,color:#1f3547
 
     class landing,corner,groups,plans ui
-    class auth,plan,cor,soc,con,com,out,mem,acc api
+    class auth,plan,cor,cplus,soc,con,com,out,mem,acc api
     class db data
     class user,osm,git ext
 ```
@@ -89,6 +93,7 @@ React and Vite, Flask, SQLAlchemy, Leaflet with OpenStreetMap, Pillow. SQLite fo
 | `app.py` | Flask app, accounts and login |
 | `plans.py` | Plans, join requests, discussion, reports |
 | `corner.py` | Thoughts, communities, memories, photos |
+| `corner_plus.py` | Thought editing, hand-written memories, comment controls, previews |
 | `social.py` | Public corners, comments, notifications |
 | `connections.py` | Connection requests, direct messages, contact privacy |
 | `communities.py` | Community pages, discussions, moderation |
