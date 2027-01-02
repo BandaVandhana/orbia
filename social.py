@@ -78,6 +78,7 @@ def register(app, db, current_user):
 
     def shared_memories(user_id, viewer):
         return [{"id": m.id, "title": m.title, "note": m.note,
+                 "day": db.session.get(MemoryDate, m.id).day.isoformat() if db.session.get(MemoryDate, m.id) else None,
                  "photos": [p.id for p in Photo.query.filter_by(memory_id=m.id)]}
                 for m in Memory.query.filter_by(user_id=user_id).order_by(Memory.id.desc())
                 if db.session.get(MemoryShare, m.id) and can_see_memory(m, viewer)]
@@ -176,6 +177,7 @@ def register(app, db, current_user):
             posts.append(post)
         return jsonify({"id": owner.id, "name": owner.name, "own": own,
                         "bio": corner.bio if corner else "", "interests": [i.name for i in owner.interests],
+                        "commentsOn": own or app.extensions["allows_comments"](user_id),
                         "posts": posts, "memories": shared_memories(user_id, viewer), **style_of(user_id)})
 
     @app.get("/api/people")

@@ -21,6 +21,8 @@ def register(app, db, current_user):
         row = db.session.get(CornerPref, user_id)
         return row.comments if row else True
 
+    app.extensions["allows_comments"] = allows_comments
+
     @app.before_request
     def comments_off():
         found = re.fullmatch(r"/api/thoughts/(\d+)/comment", request.path)
@@ -44,9 +46,12 @@ def register(app, db, current_user):
         user = me()
         allowed = ("Public",) if audience == "public" else ("Public", "My communities")
         corner = db.session.get(Corner, user.id)
+        style = db.session.get(Style, user.id)
         shared = {s.memory_id for s in MemoryShare.query.filter(MemoryShare.vis.in_(allowed))}
         return jsonify({
-            "visible": bool(corner and corner.found), "bio": corner.bio if corner else "",
+            "visible": bool(corner and corner.found), "id": user.id, "name": user.name,
+            "interests": [i.name for i in user.interests],
+            "theme": style.theme if style else "sage", "avatar": bool(style and style.avatar), "bio": corner.bio if corner else "",
             "posts": [t.text for t in Thought.query.filter(Thought.user_id == user.id, Thought.vis.in_(allowed))],
             "memories": [m.title for m in Memory.query.filter_by(user_id=user.id) if m.id in shared]})
 

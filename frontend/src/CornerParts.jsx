@@ -65,7 +65,12 @@ export function Privacy({ data, save, csrf, toast }) {
           <b>{view.who}</b>
           {!view.visible ? <p>Nothing. Your corner is hidden while Discoverable is off.</p> : (
             <>
+              <div className={`who-line theme-${view.theme}`}>
+                {view.avatar && <img className="avatar small" src={`/api/people/${view.id}/avatar`} alt="" />}
+                <b>{view.name}</b>
+              </div>
               <p>{view.bio || 'No bio'}</p>
+              <p>Interests: {view.interests.join(', ') || 'none'}</p>
               <p>Thoughts: {view.posts.join(' · ') || 'none'}</p>
               <p>Memories: {view.memories.join(' · ') || 'none'}</p>
             </>

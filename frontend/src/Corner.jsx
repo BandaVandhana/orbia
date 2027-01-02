@@ -73,7 +73,7 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
 
       <h2>Thoughts</h2>
       <form onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; if (await save('thought', Object.fromEntries(new FormData(form)), 'Thought saved')) form.reset() }}>
-        <textarea name="text" placeholder="Write something" aria-label="Thought" />
+        <textarea name="text" required maxLength={1000} placeholder="Write something" aria-label="Thought" />
         <select name="vis" aria-label="Who can see this">{VISIBILITY.map((v) => <option key={v}>{v}</option>)}</select>
         <button className="go">Save thought</button>
       </form>

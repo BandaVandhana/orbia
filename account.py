@@ -40,6 +40,16 @@ def register(app, db, current_user):
         purge(t["user"], t["user"].c.id == user.id)
         db.session.commit()
 
+    @app.post("/api/account/name")
+    def change_name():
+        user = current_user() or abort(401)
+        name = str(request.get_json().get("name", "")).strip()[:60]
+        if not name:
+            return jsonify({"error": "Enter your name."}), 400
+        user.name = name
+        db.session.commit()
+        return jsonify({"ok": True})
+
     @app.post("/api/account/password")
     def change_password():
         user = confirmed_user()

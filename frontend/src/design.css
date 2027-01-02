@@ -58,3 +58,5 @@ dialog.viewer img { display: block; max-width: 100%; max-height: 65vh; margin: a
   nav { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; padding: 6px 2px calc(6px + env(safe-area-inset-bottom, 0px)); }
   nav button { min-width: 0; min-height: 44px; padding: 4px 0; font-size: .65rem; letter-spacing: -.01em; border-radius: 10px; }
 }
+.theme-sage { --acc: #4a7262; --tint: #ddd6e4; }
+:root[data-theme='dark'] .theme-sage { --acc: #a3c9b5; --tint: #332f42; }

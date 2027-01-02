@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { call } from './social.js'
 import { Empty, Loading } from './States.jsx'
+import MemoryAlbum from './MemoryAlbum.jsx'
 import Connections from './Connections.jsx'
 
 export default function People({ csrf, openId, onOpen }) {
@@ -39,7 +40,8 @@ export default function People({ csrf, openId, onOpen }) {
       {!corner.own && corner.memories.map((m) => (
         <div className="card" key={`m${m.id}`}>
           <h3>{m.title}</h3>
-          <div className="row">{m.photos.map((id) => <img loading="lazy" className="photo" key={id} src={`/api/people/${corner.id}/photos/${id}`} alt={`From ${m.title}`} />)}</div>
+          {m.day && <small>{new Date(`${m.day}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</small>}
+          <MemoryAlbum memories={[m]} base={`/api/people/${corner.id}/photos`} own={false} />
           <p>{m.note}</p>
         </div>
       ))}
@@ -57,14 +59,14 @@ export default function People({ csrf, openId, onOpen }) {
                 {!c.own && <button className="text" onClick={async () => { if (await run(`/comments/${c.id}/report`, {})) setMessage('Comment reported.') }}>Report</button>}
               </div>
             ))}
-            <form className="row" onSubmit={async (e) => {
+            {!corner.commentsOn ? <small>Comments are off.</small> : <form className="row" onSubmit={async (e) => {
               e.preventDefault()
               const form = e.currentTarget
               if (await run(`/thoughts/${post.id}/comment`, { text: form.text.value })) form.reset()
             }}>
               <input name="text" maxLength={300} placeholder="Add a kind comment" aria-label="Comment" />
               <button>Send</button>
-            </form>
+            </form>}
           </div>
         ))}
       </div>

@@ -38,6 +38,11 @@ export default function Settings({ csrf, onLogout }) {
     <details className="card">
       <summary>Account settings</summary>
       {status && <p role="status">{status}</p>}
+      <h3>Change your name</h3>
+      <form onSubmit={(e) => send(e, '/account/name', () => window.location.reload())}>
+        <input name="name" required maxLength={60} placeholder="New name" aria-label="New name" autoComplete="name" />
+        <button>Save name</button>
+      </form>
       <h3>Change password</h3>
       <form onSubmit={(e) => send(e, '/account/password', () => setStatus('Password changed.'))}>
         <input name="password" type="password" required placeholder="Current password" aria-label="Current password" autoComplete="current-password" />
