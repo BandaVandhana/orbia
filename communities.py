@@ -1,5 +1,6 @@
 """Community pages, member lists, discussions, outings and moderation."""
 import os
+import re
 from datetime import datetime, timedelta, timezone
 
 from flask import abort, jsonify, request
@@ -12,6 +13,8 @@ PRESETS = {
     "Green Mornings": "Walks, parks and lakes.",
     "Shared Plates": "Trying food places together.",
 }
+
+TOPICS = dict(zip(PRESETS, ("Photography", "Books", "Board games", "Art", "Nature", "Food")))
 
 
 def register(app, db, current_user):
@@ -79,14 +82,13 @@ def register(app, db, current_user):
         sync()
         mine = [i.name for i in user.interests]
         found = [
-            {"match": [i for i in mine if i.lower() in f"{c.name} {c.about}".lower()
-                       or (i, c.name) in (("Photography", "Slow Shutter Circle"), ("Books", "Quiet Pages"),
-                                          ("Board games", "Table for Six"), ("Art", "Sketch Together"),
-                                          ("Nature", "Green Mornings"), ("Food", "Shared Plates"))],
+            {"match": [i for i in mine if i.lower() == TOPICS.get(c.name, "").lower()
+                       or re.search(rf"(?<!\w){re.escape(i)}(?!\w)", f"{c.name} {c.about}", re.I)],
+             "next": next(({"title": p.title, "when": p.when} for p in upcoming(c, user)), None),
              "upcoming": len(upcoming(c, user)), "id": c.id, "name": c.name, "about": c.about, "joined": is_member(c, user),
              "count": Membership.query.filter_by(name=c.name).count()}
             for c in Community.query.order_by(Community.name)]
-        found.sort(key=lambda c: (-len(c["match"]), -c["upcoming"]))
+        found.sort(key=lambda c: (not c["joined"], -len(c["match"]), -c["upcoming"]))
         return jsonify({"list": found})
 
     def page(community, user):
@@ -104,6 +106,12 @@ def register(app, db, current_user):
                               "own": p.user_id == user.id, "canDelete": mod or p.user_id == user.id}
             posts = [{**show(p), "replies": [show(r) for r in rows if r.parent_id == p.id and not hidden(user, r.user_id)]}
                      for p in reversed(rows) if p.parent_id is None and not hidden(user, p.user_id)]
+        if mod:
+            flagged = {(r.reported_id, r.plan_title) for r in Report.query}
+            authors = {p.id: p for p in CommunityPost.query.filter_by(community_id=community.id)}
+            for item in [x for p in posts for x in (p, *p["replies"])]:
+                row = authors[item["id"]]
+                item["reported"] = (row.user_id, f"Post: {row.text}"[:80]) in flagged
         outings = []
         for plan in upcoming(community, user):
                 join = next((j for j in plan.joins if j.user_id == user.id), None)
@@ -112,7 +120,7 @@ def register(app, db, current_user):
                                 "own": plan.host_id == user.id, "status": join.status if join else None})
         return jsonify({"page": {
             "id": community.id, "name": community.name, "about": community.about, "rules": community.rules,
-            "member": member, "mod": mod, "banned": db.session.get(CommunityBan, (community.id, user.id)) is not None,
+            "member": member, "mod": mod, "topic": TOPICS.get(community.name, community.name[:30]), "banned": db.session.get(CommunityBan, (community.id, user.id)) is not None,
             "count": Membership.query.filter_by(name=community.name).count(),
             "members": members, "posts": posts,
             "removed": [{"id": b.user_id, "name": db.session.get(User, b.user_id).name}
@@ -147,7 +155,8 @@ def register(app, db, current_user):
         mod = can_moderate(community, user)
         data = request.get_json()
         if action == "join" and not db.session.get(CommunityBan, (cid, user.id)):
-            if community.owner_id not in (None, user.id) and not is_member(community, user):
+            if (community.owner_id not in (None, user.id) and not is_member(community, user)
+                    and not hidden(user, community.owner_id)):
                 app.extensions["notify"](community.owner_id, f"{user.name} joined your community {community.name}.")
             db.session.merge(Membership(user_id=user.id, name=community.name))
         elif action == "leave":

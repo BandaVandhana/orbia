@@ -1,5 +1,6 @@
 """Connection requests, direct messages and contact privacy."""
 from flask import abort, jsonify, request
+from sqlalchemy import event
 
 WHO = ("Everyone", "My communities", "Nobody")
 
@@ -34,6 +35,27 @@ def register(app, db, current_user):
         row = db.session.get(DirectRead, (user_id, other_id))
         return DirectMessage.query.filter(DirectMessage.sender_id == other_id, DirectMessage.to_id == user_id,
                                           DirectMessage.id > (row.last_id if row else 0)).count()
+
+    @event.listens_for(Block, "after_insert")
+    def cut_ties(mapper, connection, block):
+        """Any way of blocking ends the connection and shared outing places, so unblocking restores nothing."""
+        a, b = block.blocker_id, block.blocked_id
+        links, tables = Connection.__table__, db.metadata.tables
+        connection.execute(links.delete().where(db.or_(db.and_(links.c.from_id == a, links.c.to_id == b),
+                                                       db.and_(links.c.from_id == b, links.c.to_id == a))))
+        plan, join = tables["plan"], tables["join"]
+        for host, guest in ((a, b), (b, a)):
+            hosted = db.select(plan.c.id).where(plan.c.host_id == host)
+            connection.execute(join.delete().where(join.c.user_id == guest, join.c.status != "attended",
+                                                   join.c.plan_id.in_(hosted)))
+
+    def total_unread(user_id):
+        links = Connection.query.filter(Connection.status == "accepted",
+                                        db.or_(Connection.from_id == user_id, Connection.to_id == user_id))
+        others = (c.to_id if c.from_id == user_id else c.from_id for c in links)
+        return sum(unread(user_id, o) for o in others if not gone(user_id, o))
+
+    app.extensions["dm_unread"] = total_unread
 
     def me():
         return current_user() or abort(401)
@@ -75,7 +97,10 @@ def register(app, db, current_user):
         ids = {c.user_id for c in Corner.query.filter(Corner.found.is_(True))}
         for c in Connection.query.filter(db.or_(Connection.from_id == user.id, Connection.to_id == user.id)):
             ids.add(c.to_id if c.from_id == user.id else c.from_id)
-        mine = {i.name for i in user.interests}
+        mine = {i.name.lower(): i.name for i in user.interests}
+        friends = lambda uid: {c.to_id if c.from_id == uid else c.from_id for c in Connection.query.filter(
+            Connection.status == "accepted", db.or_(Connection.from_id == uid, Connection.to_id == uid))}
+        my_friends = friends(user.id)
         people = []
         for other_id in ids - {user.id}:
             status = state(link(user.id, other_id), user.id)
@@ -83,12 +108,20 @@ def register(app, db, current_user):
             if gone(user.id, other_id) or (status == "none" and not visible):
                 continue
             other = db.session.get(User, other_id)
-            people.append({"id": other.id, "name": other.name, "status": status, "visitable": visible,
-                           "common": sorted(mine & {i.name for i in other.interests}),
+            theirs = [i.name for i in other.interests]
+            last = DirectMessage.query.filter(db.or_(
+                db.and_(DirectMessage.sender_id == user.id, DirectMessage.to_id == other_id),
+                db.and_(DirectMessage.sender_id == other_id, DirectMessage.to_id == user.id))
+            ).order_by(DirectMessage.id.desc()).first() if status == "connected" else None
+            people.append({"interests": theirs if visible else [],
+                           "mutual": len(my_friends & friends(other_id)) if visible else 0,
+                           "last": ("You: " if last.sender_id == user.id else "") + last.text[:60] if last else "",
+                           "id": other.id, "name": other.name, "status": status, "visitable": visible,
+                           "common": sorted(mine[k] for k in mine.keys() & {n.lower() for n in theirs}),
                            "circles": sorted(groups(user.id) & groups(other.id)) if visible else [],
                            "unread": unread(user.id, other.id) if status == "connected" else 0,
                            "canRequest": status == "none" and may_request(user, other)})
-        people.sort(key=lambda p: (-p["unread"], -len(p["common"]), -len(p["circles"]), p["name"].lower()))
+        people.sort(key=lambda p: (-p["unread"], -(2 * len(p["common"]) + len(p["circles"]) + p["mutual"]), p["name"].lower()))
         blocked = [{"id": b.blocked_id, "name": db.session.get(User, b.blocked_id).name}
                    for b in Block.query.filter_by(blocker_id=user.id)]
         return jsonify({"people": people, "blocked": blocked, "requests": who_can_ask(user.id)})
@@ -133,8 +166,6 @@ def register(app, db, current_user):
             db.session.delete(row)
         elif action == "block":
             db.session.merge(Block(blocker_id=user.id, blocked_id=other.id))
-            if row:
-                db.session.delete(row)
         else:
             abort(400)
         db.session.commit()

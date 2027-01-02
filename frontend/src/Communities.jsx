@@ -9,6 +9,7 @@ export default function Communities({ csrf }) {
   const [page, setPage] = useState(null)
   const [status, setStatus] = useState('')
   const [query, setQuery] = useState('')
+  const [mine, setMine] = useState(false)
 
   const run = useCallback(async (path, body) => {
     try {
@@ -51,13 +52,15 @@ export default function Communities({ csrf }) {
           </form>
         </details>
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search communities" aria-label="Search communities" />
+        <div className="row"><button className={mine ? 'chip selected' : 'chip'} aria-pressed={mine} onClick={() => setMine(!mine)}>Joined only</button></div>
         {!list && !status && <Loading label="Loading communities" />}
-        {list && !list.some((c) => `${c.name} ${c.about}`.toLowerCase().includes(query.trim().toLowerCase())) && <Empty>No communities match. Start one above.</Empty>}
-        {(list || []).filter((c) => `${c.name} ${c.about}`.toLowerCase().includes(query.trim().toLowerCase())).map((c) => (
+        {list && !list.some((c) => (!mine || c.joined) && `${c.name} ${c.about} ${c.match.join(' ')}`.toLowerCase().includes(query.trim().toLowerCase())) && <Empty>No communities match. Start one above.</Empty>}
+        {(list || []).filter((c) => (!mine || c.joined) && `${c.name} ${c.about} ${c.match.join(' ')}`.toLowerCase().includes(query.trim().toLowerCase())).map((c) => (
           <div className="card" key={c.id}>
             <h3>{c.name}</h3><p>{c.about}</p>
             <small>{c.count} {c.count === 1 ? 'member' : 'members'}{c.joined ? ' · Joined ✓' : ''}{c.upcoming > 0 && ` · ${c.upcoming} upcoming`}</small>
             {c.match.length > 0 && <p><small>Matches your interest in {c.match.join(', ')}</small></p>}
+            {c.next && <p><small>Next outing: {c.next.title}, {new Date(c.next.when).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</small></p>}
             <div className="row"><button onClick={() => { setPage(null); setOpenId(c.id); window.scrollTo(0, 0) }}>Open</button></div>
           </div>
         ))}
@@ -76,6 +79,7 @@ export default function Communities({ csrf }) {
   const entry = (p) => (
     <div>
       <p><b>{p.own ? 'You' : p.name}:</b> {p.text}</p>
+      {p.reported && <small className="error">Reported. Review and delete if it breaks the rules. </small>}
       {p.canDelete && <button className="text" onClick={() => act('delete', { post: p.id })} data-confirm="Delete this? It can’t be undone.">Delete</button>}
       {!p.own && <button className="text" onClick={async () => { if (await act('report', { post: p.id })) setStatus('Reported.') }}>Report</button>}
     </div>
@@ -95,7 +99,7 @@ export default function Communities({ csrf }) {
       {page.mod && (
         <details className="card">
           <summary>Moderator tools</summary>
-          <form onSubmit={(e) => { e.preventDefault(); act('edit', Object.fromEntries(new FormData(e.currentTarget))) }}>
+          <form onSubmit={(e) => { e.preventDefault(); act('edit', Object.fromEntries(new FormData(e.currentTarget))).then((ok) => ok && setStatus('Saved.')) }}>
             <textarea name="about" defaultValue={page.about} aria-label="Description" />
             <textarea name="rules" defaultValue={page.rules} aria-label="Rules" />
             <button>Save</button>
@@ -123,7 +127,7 @@ export default function Communities({ csrf }) {
             <select name="area" aria-label="Area">{AREAS.map((a) => <option key={a}>{a}</option>)}</select>
             <input name="where" required placeholder="Public meeting place" aria-label="Meeting place" />
             <select name="size" aria-label="Group size" defaultValue="6"><option>4</option><option>6</option><option>10</option></select>
-            <input type="hidden" name="t" value={page.name.slice(0, 30)} />
+            <input type="hidden" name="t" value={page.topic} />
             <button className="go">Publish outing</button>
           </form>
         </details>

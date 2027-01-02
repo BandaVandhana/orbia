@@ -17,7 +17,7 @@ import Settings from './Settings.jsx'
 
 const TABS = [['home', 'Discover'], ['plans', 'Plans'], ['host', 'Host'], ['groups', 'Groups'], ['people', 'People'], ['inbox', 'Activity'], ['corner', 'Corner']]
 
-export default function NavBar({ tab, go, unread, themeButton, csrf, onLogout }) {
+export default function NavBar({ tab, go, unread, messages, themeButton, csrf, onLogout }) {
   const menu = useRef(null)
   return (
     <>
@@ -36,7 +36,7 @@ export default function NavBar({ tab, go, unread, themeButton, csrf, onLogout })
       <nav aria-label="Main">
         {TABS.map(([id, label]) => (
           <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
-            {label}{id === 'inbox' && unread ? ` (${unread})` : ''}
+            {label}{id === 'inbox' && unread ? ` (${unread})` : ''}{id === 'people' && messages ? ` (${messages})` : ''}
           </button>
         ))}
       </nav>

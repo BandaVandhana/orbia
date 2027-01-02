@@ -60,7 +60,8 @@ def register(app, db, current_user):
         row = db.session.get(NoticeRead, user.id)
         last = row.last_id if row else 0
         notices = Notice.query.filter_by(user_id=user.id).order_by(Notice.id.desc()).limit(50).all()
-        return jsonify({"notices": [{"id": n.id, "text": n.text, "unread": n.id > last} for n in notices]})
+        return jsonify({"notices": [{"id": n.id, "text": n.text, "unread": n.id > last} for n in notices],
+                        "messages": app.extensions["dm_unread"](user.id)})
 
     @app.get("/api/inbox")
     def inbox():

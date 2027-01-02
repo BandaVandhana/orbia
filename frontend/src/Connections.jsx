@@ -37,7 +37,8 @@ export default function Connections({ csrf, onVisit }) {
     return (
       <>
         <button onClick={() => { setChat(null); setMessages([]) }}>← People</button>
-        <h1>{chat.name}</h1>
+        <div className="row between"><h1>{chat.name}</h1>
+          <button className="text" data-confirm="Block this person? You won’t see each other." onClick={async () => { if (await run(`/connections/${chat.id}/block`, {})) { setChat(null); setMessages([]) } }}>Block</button></div>
         {!messages.length && <p>No messages yet.</p>}
         {messages.map((m) => (
           <div className="card" key={m.id}>
@@ -50,7 +51,7 @@ export default function Connections({ csrf, onVisit }) {
           const form = e.currentTarget
           if (await run(`/dm/${chat.id}`, { text: form.text.value })) form.reset()
         }}>
-          <input name="text" maxLength={500} placeholder="Write a message" aria-label="Message" />
+          <input name="text" required autoFocus autoComplete="off" maxLength={500} placeholder="Write a message" aria-label="Message" />
           <button className="go">Send</button>
         </form>
         {status && <p>{status}</p>}
@@ -69,6 +70,9 @@ export default function Connections({ csrf, onVisit }) {
       {previews[p.id]?.bio && <p>{previews[p.id].bio}</p>}
       {previews[p.id]?.thoughts.map((t) => <p key={t}><small>“{t}”</small></p>)}
       <p>{p.common.length ? `You both like ${p.common.join(', ')}` : 'No shared interests yet'}</p>
+      {p.interests.length > 0 && <p><small>Into {p.interests.join(', ')}</small></p>}
+      {p.mutual > 0 && <p><small>{p.mutual} mutual {p.mutual === 1 ? 'connection' : 'connections'}</small></p>}
+      {p.last && <p><small>{p.last}</small></p>}
       {p.circles.length > 0 && <p><small>Both in {p.circles.join(', ')}</small></p>}
       <div className="row">
         {p.canRequest && <button className="go" onClick={() => act(p.id, 'request')}>Connect</button>}
@@ -82,7 +86,7 @@ export default function Connections({ csrf, onVisit }) {
   )
   const section = (title, list) => list.length > 0 && <><h2>{title}</h2>{list.map(card)}</>
   const q = query.trim().toLowerCase()
-  const by = (s) => info.people.filter((p) => p.status === s && [p.name, ...p.common, ...p.circles].join(' ').toLowerCase().includes(q))
+  const by = (s) => info.people.filter((p) => p.status === s && [p.name, ...p.interests, ...p.common, ...p.circles].join(' ').toLowerCase().includes(q))
 
   return (
     <>
@@ -98,7 +102,7 @@ export default function Connections({ csrf, onVisit }) {
       {section('Your connections', by('connected'))}
       {section('Discover', [...by('none'), ...by('sent')])}
       {!info.people.length && <p>Nobody to show yet. People appear when they turn on “Discoverable”.</p>}
-      {q && info.people.length > 0 && !info.people.some((p) => [p.name, ...p.common, ...p.circles].join(' ').toLowerCase().includes(q)) && <Empty action="Clear search" onAction={() => setQuery('')}>No one matches that search.</Empty>}
+      {q && info.people.length > 0 && !info.people.some((p) => [p.name, ...p.interests, ...p.common, ...p.circles].join(' ').toLowerCase().includes(q)) && <Empty action="Clear search" onAction={() => setQuery('')}>No one matches that search.</Empty>}
       {info.blocked.length > 0 && <h2>Blocked</h2>}
       {info.blocked.map((b) => (
         <div className="row" key={b.id}>{b.name}<button onClick={async () => { await call(`/unblock/${b.id}`, {}, csrf); run('/connections') }}>Unblock</button></div>

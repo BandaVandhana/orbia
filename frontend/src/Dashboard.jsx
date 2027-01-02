@@ -50,9 +50,10 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
     } catch (e) { setToast(e.message) } finally { setPublishing(false) }
   }
   const [notices, setNotices] = useState([])
+  const [messages, setMessages] = useState(0)
 
   useEffect(() => {
-    const load = () => call('/inbox').then((r) => setNotices(r.notices)).catch(() => {})
+    const load = () => call('/inbox').then((r) => { setNotices(r.notices); setMessages(r.messages) }).catch(() => {})
     load()
     const timer = setInterval(load, 8000)
     return () => clearInterval(timer)
@@ -379,7 +380,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'people' && <People csrf={session.csrf} openId={person} onOpen={setPerson} />}
 
       {toast && <div className="toast" role="status">{toast}</div>}
-      <NavBar tab={tab} go={go} unread={notices.filter((n) => n.unread).length} themeButton={themeButton} csrf={session.csrf} onLogout={onLogout} />
+      <NavBar tab={tab} go={go} unread={notices.filter((n) => n.unread).length} messages={messages} themeButton={themeButton} csrf={session.csrf} onLogout={onLogout} />
     </main>
   )
 }
