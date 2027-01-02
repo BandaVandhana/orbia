@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { call } from './social.js'
 
 const KINDS = {
-  Communities: /replied to your post|joined your community|New outing in/i,
+  Communities: /replied to your post|joined your community|New outing in|New posts in/i,
   Messages: /message/i,
   Connections: /connect/i,
   Comments: /comment/i,
@@ -13,9 +14,12 @@ const TARGET = { Communities: 'groups', Messages: 'people', Connections: 'people
 
 export default function Notifications({ notices, onRead, onClear, onOpen }) {
   const [filter, setFilter] = useState('All')
+  const [mine, setMine] = useState(null)
+  useEffect(() => { call('/activity').then(setMine).catch(() => {}) }, [])
   const shown = notices.filter((n) => filter === 'All' || kindOf(n.text) === filter)
   return (
     <>
+      {mine && <p className="card">Your activity: {mine.attended} attended · {mine.hosted} hosted · {mine.posts} community posts</p>}
       <h2>Notifications</h2>
       <div className="row">
         {['All', ...Object.keys(KINDS)].map((k) => <button key={k} className={filter === k ? 'chip selected' : 'chip'} aria-pressed={filter === k} onClick={() => setFilter(k)}>{k}</button>)}

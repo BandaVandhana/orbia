@@ -20,6 +20,7 @@ from corner_plus import register as register_corner_plus
 from engage import register as register_engage
 from hardening import register as register_hardening
 from migrate import upgrade
+from notify import register as register_notify
 
 app = Flask(__name__)
 app.config.update(
@@ -237,6 +238,7 @@ register_memories(app, db, current_user)
 register_account(app, db, current_user)
 register_corner_plus(app, db, current_user)
 register_engage(app, db, current_user)
+register_notify(app, db, current_user)
 register_hardening(app)
 
 with app.app_context():

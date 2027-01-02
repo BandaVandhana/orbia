@@ -7,7 +7,8 @@ from flask import abort, jsonify, render_template_string, request, session
 
 # Outing notices (approvals, cancellations, changes) are always delivered.
 KINDS = {"Messages": r"message", "Connections": r"connect", "Comments": r"comment",
-         "Communities": r"replied to your post|joined your community|New outing in"}
+         "Communities": r"replied to your post|joined your community|New outing in|^New posts in",
+         "Reminders": r"^Reminder:"}
 
 
 def register(app, db, current_user):
@@ -85,11 +86,26 @@ def register(app, db, current_user):
         t = db.metadata.tables
         people = lambda table, column="user_id": db.session.execute(
             db.select(db.func.count(db.distinct(t[table].c[column])))).scalar()
+        seen = {}
+        for v in Visit.query:
+            seen.setdefault(v.user_id, set()).add(v.day)
+
+        def returned(n):  # of those first seen at least n days ago, who was back exactly n days later
+            due = [(min(d), d) for d in seen.values() if min(d) <= date.today() - timedelta(days=n)]
+            back = sum(first + timedelta(days=n) in d for first, d in due)
+            return f"{back} of {len(due)}"
+
         week = Visit.query.filter(Visit.day > date.today() - timedelta(days=7))
         days = db.session.query(Visit.user_id).group_by(Visit.user_id).having(db.func.count() > 1)
         numbers = [("Accounts", people("user", "id")), ("Chose interests", people("user_interest")),
                    ("Joined a community", people("membership")), ("Hosted an outing", people("plan", "host_id")),
                    ("Asked to join an outing", people("join")),
+                   ("Active today", Visit.query.filter_by(day=date.today()).count()),
                    ("Active in last 7 days", len({v.user_id for v in week})),
+                   ("Active in last 30 days", db.session.query(Visit.user_id).filter(
+                       Visit.day > date.today() - timedelta(days=30)).distinct().count()),
+                   ("Returned the next day", returned(1)), ("Returned after 7 days", returned(7)),
+                   ("Outings attended", db.session.execute(db.select(db.func.count()).select_from(t["join"]).where(
+                       t["join"].c.status == "attended")).scalar()),
                    ("Came back on another day", days.count())]
         return render_template_string(page, numbers=numbers, notes=Feedback.query.order_by(Feedback.id.desc()).limit(100))

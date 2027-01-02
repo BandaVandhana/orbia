@@ -15,6 +15,7 @@ LIMITS = [
     ("post", r"/api/(corner/thought|thoughts/\d+/comment|communities/\d+/post)", 15, 60),
     ("request", r"/api/(plans/\d+/join|connections/\d+/request)", 20, 3600),
     ("create", r"/api/(plans|plans/\d+/repeat|communities)", 10, 3600),
+    ("email", r"/api/email", 3, 3600),
     ("report", r".*(/report|/dm-report/\d+)", 10, 3600),
 ]
 

@@ -169,6 +169,10 @@ def register(app, db, current_user):
                                          parent_id=parent.id if parent else None))
             if parent and parent.user_id != user.id:
                 app.extensions["notify"](parent.user_id, f"{user.name} replied to your post in {community.name}.")
+            if not data.get("parent"):
+                for m in Membership.query.filter_by(name=community.name):
+                    if m.user_id != user.id and not hidden(user, m.user_id):
+                        app.extensions["notify"](m.user_id, f"New posts in {community.name}.")
         elif action in ("delete", "report"):
             post = db.session.get(CommunityPost, data.get("post"))
             if not post or post.community_id != cid or not (is_member(community, user) or mod):

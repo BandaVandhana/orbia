@@ -43,6 +43,7 @@ def register(app, db, current_user):
     def notify(user_id, text):  # saved with the caller's commit
         if app.extensions.get("muted") and app.extensions["muted"](user_id, text):
             return
+        Notice.query.filter_by(user_id=user_id, text=text[:200]).delete()  # no repeats
         db.session.add(Notice(user_id=user_id, text=text[:200]))
 
     app.extensions["notify"] = notify

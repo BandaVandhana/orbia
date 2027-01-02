@@ -5,6 +5,18 @@ export default function Settings({ csrf, onLogout }) {
   const [status, setStatus] = useState('')
   const [prefs, setPrefs] = useState(null)
   const [sent, setSent] = useState('')
+  const [mail, setMail] = useState(null)
+  const [mailNote, setMailNote] = useState('')
+
+  useEffect(() => { call('/email').then(setMail).catch(() => {}) }, [])
+
+  async function saveEmail(address) {
+    try {
+      const next = await call('/email', { address }, csrf)
+      setMail(next)
+      setMailNote(next.address ? 'Check your inbox for the confirmation link.' : 'Email removed.')
+    } catch (e) { setMailNote(e.message) }
+  }
 
   useEffect(() => { call('/prefs').then((d) => setPrefs(d.prefs)).catch(() => {}) }, [])
 
@@ -38,6 +50,15 @@ export default function Settings({ csrf, onLogout }) {
     <details className="card">
       <summary>Account settings</summary>
       {status && <p role="status">{status}</p>}
+      {mail?.available && <>
+        <h3>Outing emails</h3>
+        {mail.address && <p>{mail.address} · {mail.confirmed ? 'confirmed' : 'waiting for confirmation'} <button type="button" className="text" onClick={() => saveEmail('')}>Remove</button></p>}
+        <form onSubmit={(e) => { e.preventDefault(); saveEmail(new FormData(e.currentTarget).get('address')) }}>
+          <input name="address" type="email" required maxLength={120} placeholder="Email address" aria-label="Email address" />
+          <button>Send confirmation</button>
+        </form>
+        {mailNote && <p role="status">{mailNote}</p>}
+      </>}
       <h3>Change your name</h3>
       <form onSubmit={(e) => send(e, '/account/name', () => window.location.reload())}>
         <input name="name" required maxLength={60} placeholder="New name" aria-label="New name" autoComplete="name" />

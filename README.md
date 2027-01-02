@@ -176,3 +176,6 @@ The app deploys as a Docker web service on Render with a Neon PostgreSQL databas
 - Plan times are treated as India time.
 - Notifications are in-app only.
 - This is an early prototype that has not been security audited.
+## Email and reminders
+
+Optional variables: `BREVO_API_KEY`, `MAIL_FROM` (a sender verified in Brevo), `APP_URL` (the deployed address) and `CRON_KEY`. Email is hidden until the first three are set. Have a scheduler send `POST /tasks/run` with the header `X-Cron-Key` every 10 minutes to create reminders and send mail.

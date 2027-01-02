@@ -32,6 +32,8 @@ def register(app, db, current_user):
     app.extensions["remember"] = remember
 
     def add_notice(connection, user_id, text):
+        table = Notice.__table__
+        connection.execute(table.delete().where(table.c.user_id == user_id, table.c.text == text[:200]))
         connection.execute(Notice.__table__.insert().values(user_id=user_id, text=text[:200]))
 
     def plan_row(connection, plan_id):
