@@ -241,7 +241,7 @@ def test_outing_journey_from_creation_to_memory():
     assert host.post(f"/outings/{plan}/remove", user=gid).status_code == 200
     assert seen_by(guest, plan)["where"] is None
     assert guest.post(f"/plans/{plan}/join").status_code == 403
-    assert host.post(f"/plans/{plan}/cancel").status_code == 200
+    assert host.post(f"/outings/{plan}/cancel").status_code == 200
     assert str(plan) not in other.get("/outings").json["extras"]
 
 

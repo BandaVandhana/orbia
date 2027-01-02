@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export default function Chat({ planId, csrf }) {
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState('')
+
+  const list = useRef(null)
+  const newest = messages.at(-1)?.id
+  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight }, [newest, open])
 
   const call = useCallback(async (path, body) => {
     try {
@@ -39,6 +43,7 @@ export default function Chat({ planId, csrf }) {
     <div>
       <button onClick={() => setOpen(false)}>Close discussion</button>
       {!messages.length && <p>No messages yet. Say hello.</p>}
+      <div ref={list} style={{ maxHeight: 260, overflowY: 'auto' }}>
       {messages.map((m) => (
         <div className="row" key={m.id}>
           <span><b>{m.own ? 'You' : m.name}:</b> {m.text}</span>
@@ -46,8 +51,9 @@ export default function Chat({ planId, csrf }) {
           {!m.own && <button className="text" onClick={async () => { if (await call(`/messages/${m.id}/report`, {})) setStatus('Message reported.') }}>Report</button>}
         </div>
       ))}
+      </div>
       <form className="row" onSubmit={send}>
-        <input name="text" maxLength={500} placeholder="Message the group" aria-label="Message the group" />
+        <input name="text" required autoComplete="off" maxLength={500} placeholder="Message the group" aria-label="Message the group" />
         <button className="go">Send</button>
       </form>
       {status && <small>{status}</small>}

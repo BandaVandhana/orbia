@@ -55,31 +55,37 @@ def register(app, db, current_user):
         return (app.extensions["is_suspended"](other) or db.session.get(Block, (user.id, other)) is not None
                 or db.session.get(Block, (other, user.id)) is not None)
 
+    def next_week(plan, detail):
+        """Create the following occurrence of a weekly plan and hand the series over to it."""
+        later = datetime.fromisoformat(plan.when) + timedelta(days=7)
+        while later <= now():
+            later += timedelta(days=7)
+        when = later.strftime("%Y-%m-%dT%H:%M")
+        new = Plan.query.filter_by(host_id=plan.host_id, title=plan.title, when=when).first()
+        if not new:
+            new = Plan(host_id=plan.host_id, title=plan.title, topic=plan.topic, when=when, where=plan.where,
+                       size=plan.size, place=PlanArea(area=plan.place.area) if plan.place else None)
+            db.session.add(new)
+            db.session.flush()
+        pin = db.session.get(PlanPin, plan.id)
+        if pin:
+            db.session.merge(PlanPin(plan_id=new.id, lat=pin.lat, lng=pin.lng, place=pin.place))
+        db.session.merge(OutingDetail(plan_id=new.id, about=detail.about, cost=detail.cost,
+                                      access=detail.access, weekly=True))
+        for gone in Removed.query.filter_by(plan_id=plan.id):  # removed people stay removed
+            db.session.merge(Removed(plan_id=new.id, user_id=gone.user_id))
+        links = db.metadata.tables["outing"]  # keep a community outing in its community
+        link = db.session.execute(links.select().where(links.c.plan_id == plan.id)).first()
+        if link and not db.session.execute(links.select().where(links.c.plan_id == new.id)).first():
+            db.session.execute(links.insert().values(plan_id=new.id, community_id=link.community_id))
+        detail.weekly = False
+
     def roll_weekly():
         for detail in OutingDetail.query.filter_by(weekly=True).all():
             plan = db.session.get(Plan, detail.plan_id)
             if not plan or not started(plan):
                 continue
-            later = datetime.fromisoformat(plan.when)
-            while later <= now():
-                later += timedelta(days=7)
-            when = later.strftime("%Y-%m-%dT%H:%M")
-            new = Plan.query.filter_by(host_id=plan.host_id, title=plan.title, when=when).first()
-            if not new:
-                new = Plan(host_id=plan.host_id, title=plan.title, topic=plan.topic, when=when, where=plan.where,
-                           size=plan.size, place=PlanArea(area=plan.place.area) if plan.place else None)
-                db.session.add(new)
-                db.session.flush()
-            pin = db.session.get(PlanPin, plan.id)
-            if pin:
-                db.session.merge(PlanPin(plan_id=new.id, lat=pin.lat, lng=pin.lng, place=pin.place))
-            db.session.merge(OutingDetail(plan_id=new.id, about=detail.about, cost=detail.cost,
-                                          access=detail.access, weekly=True))
-            links = db.metadata.tables["outing"]  # keep a community outing in its community
-            link = db.session.execute(links.select().where(links.c.plan_id == plan.id)).first()
-            if link and not db.session.execute(links.select().where(links.c.plan_id == new.id)).first():
-                db.session.execute(links.insert().values(plan_id=new.id, community_id=link.community_id))
-            detail.weekly = False
+            next_week(plan, detail)
         db.session.commit()
 
     def person(user_id):
@@ -113,6 +119,7 @@ def register(app, db, current_user):
                 "about": detail.about if detail else "", "cost": detail.cost if detail else "",
                 "access": detail.access if detail else "", "weekly": bool(detail and detail.weekly),
                 "pin": [pin.lat, pin.lng] if pin and pin.place == plan.where else None,
+                "saved": own and db.session.get(Attendance, (plan.id, user.id)) is not None,
                 "spots": max(plan.size - 1 - len(going), 0), "started": started(plan), "people": people,
                 "host": {**person(host.id), "bio": corner.bio if open_profile else "",
                          "interests": [i.name for i in host.interests] if open_profile else [],
@@ -161,7 +168,16 @@ def register(app, db, current_user):
             reason = text("reason", 100)
             notify(plan.host_id, f"{user.name} left {plan.title}." + (f" Reason: {reason}" if reason else ""))
             db.session.delete(join)
+        elif action == "remember" and own and started(plan):
+            if not db.session.get(Attendance, (plan.id, user.id)):
+                db.session.add(Attendance(plan_id=plan.id, user_id=user.id, present=True))
+                app.extensions["remember"](user, plan)
         elif action == "cancel" and own:
+            if started(plan):
+                return jsonify({"error": "This plan has already started, so it can’t be cancelled."}), 409
+            detail = db.session.get(OutingDetail, plan.id)
+            if data.get("keep") and detail and detail.weekly:
+                next_week(plan, detail)
             reason = text("reason", 100)
             for join in plan.joins:
                 notify(join.user_id, f"Cancelled: {plan.title}. Please don't travel to it."

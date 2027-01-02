@@ -17,7 +17,7 @@ const CENTRES = {
 }
 export const AREAS = Object.keys(CENTRES)
 
-export default function PlanMap({ plans, onPick }) {
+export default function PlanMap({ plans, onPick, venues = [], onVenue }) {
   const box = useRef(null)
   const pins = useRef(null)
 
@@ -38,7 +38,13 @@ export default function PlanMap({ plans, onPick }) {
         .on('click', () => onPick(area))
         .addTo(pins.current)
     })
-  }, [plans, onPick])
+    venues.forEach(({ name, area, point }) => {
+      L.circleMarker(point, { radius: 6, color: '#c2456b', fillOpacity: 0.9 })
+        .bindTooltip(`${name}: tap to host here`)
+        .on('click', () => onVenue(area, name))
+        .addTo(pins.current)
+    })
+  }, [plans, onPick, venues, onVenue])
 
-  return <div ref={box} aria-label="Map of plan areas" style={{ height: 280, borderRadius: 18, margin: '12px 0', position: 'relative', zIndex: 0 }} />
+  return <div ref={box} aria-label="Map of plan areas and public venues" style={{ height: 280, borderRadius: 18, margin: '12px 0', position: 'relative', zIndex: 0 }} />
 }

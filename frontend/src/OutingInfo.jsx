@@ -35,12 +35,16 @@ export default function OutingInfo({ plan, info, onAct, onVisit }) {
           ))}
         </details>
       )}
+      {plan.own && info.started && (info.saved
+        ? <small>Saved to your memories.</small>
+        : <button className="go" onClick={() => onAct(plan.id, 'remember', {})}>Save as a memory</button>)}
       {plan.own && info.weekly && <button onClick={() => onAct(plan.id, 'stop-weekly', {})} data-confirm="Stop repeating this plan every week?">Stop weekly repeat</button>}
-      {(plan.own || plan.status === 'pending' || plan.status === 'approved') && (
+      {(plan.own ? !info.started : plan.status === 'pending' || plan.status === 'approved') && (
         <details>
           <summary>{plan.own ? 'Cancel this plan' : 'Can’t make it?'}</summary>
           <form className="row" onSubmit={ask(plan.own ? 'cancel' : 'leave')}>
             <input name="reason" maxLength={100} placeholder="Reason (optional)" aria-label="Reason" />
+            {plan.own && info.weekly && <label className="row"><input type="checkbox" name="keep" defaultChecked /> Cancel this week only</label>}
             <button data-confirm={plan.own ? 'Cancel this plan? Everyone who asked to join is told.' : 'Leave this plan? The host is told.'}>{plan.own ? 'Confirm cancellation' : 'Leave plan'}</button>
           </form>
         </details>

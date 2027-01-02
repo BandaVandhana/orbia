@@ -114,7 +114,10 @@ def register(app, db, current_user):
             # Update texts never contain the place itself, so pending people can see them.
             item["updates"] = [u.text for u in plan.updates] if own or status else []
             if own:
-                item["requests"] = [{"id": j.id, "name": j.user.name, "status": j.status}
+                liked = {i.name.lower(): i.name for i in plan.host.interests}
+                item["requests"] = [{"id": j.id, "name": j.user.name, "status": j.status,
+                                     "common": [liked[i.name.lower()] for i in j.user.interests if i.name.lower() in liked],
+                                     "been": Join.query.filter_by(user_id=j.user_id, status="attended").count()}
                                     for j in plan.joins if j.user_id not in hidden]
             result.append(item)
         blocked = [{"id": b.blocked_id, "name": db.session.get(app.extensions["user_model"], b.blocked_id).name}
@@ -209,7 +212,7 @@ def register(app, db, current_user):
             abort(404)
         try:
             later = datetime.fromisoformat(plan.when) + timedelta(days=7)
-            while later < datetime.now():
+            while later < india_now():
                 later += timedelta(days=7)
         except ValueError:
             return jsonify({"error": "Set a date on this plan first."}), 400
@@ -258,17 +261,11 @@ def register(app, db, current_user):
             if app.extensions["was_removed"](plan.id, user.id):
                 return jsonify({"error": "The host removed you from this plan."}), 403
             db.session.add(Join(plan_id=plan.id, user_id=user.id))
-        elif action == "leave" and join and join.status in ("pending", "approved"):
-            db.session.delete(join)
         elif action == "attended" and join and join.status == "approved":
             if not past(plan.when):
                 return jsonify({"error": "You can mark this once the plan starts."}), 409
             join.status = "attended"
             app.extensions["remember"](user, plan)
-        elif action == "cancel" and own:
-            for other in plan.joins:
-                app.extensions["notify"](other.user_id, f"Cancelled: {plan.title}. Please don't travel to it.")
-            db.session.delete(plan)
         elif action == "report" and not own:
             db.session.add(Report(reporter_id=user.id, reported_id=plan.host_id, plan_title=plan.title))
             db.session.merge(Block(blocker_id=user.id, blocked_id=plan.host_id))

@@ -5,16 +5,15 @@ import { Empty, Loading } from './States.jsx'
 import Notifications from './Notifications.jsx'
 import OutingInfo from './OutingInfo.jsx'
 import MapPicker from './MapPicker.jsx'
-import { PLACES } from './places.js'
+import { COORDS, PLACES } from './places.js'
+import { at, showWhen } from './time.js'
 import Communities from './Communities.jsx'
 import Corner from './Corner.jsx'
 import People from './People.jsx'
 import { call } from './social.js'
 import PlanMap, { AREAS } from './PlanMap.jsx'
 
-const showWhen = (value) => (/^\d{4}-/.test(value) ? new Date(value).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : value)
-
-const COLORS = { Photography: '#d99aa8', Books: '#a99bd1', 'Board games': '#e0b182', Art: '#d9a0c0', Nature: '#8fbc9f', Food: '#d8c27e' }
+const COLORS = { Photography: '#d99aa8', Books: '#a99bd1', 'Board games': '#e0b182', Art: '#d9a0c0', Nature: '#8fbc9f', Food: '#d8c27e', Music: '#9fb4d9', Fitness: '#d9b09a', Volunteering: '#a6c9a0', Learning: '#b9b0d6' }
 const CIRCLES = { Photography: 'Slow Shutter Circle', Books: 'Quiet Pages', 'Board games': 'Table for Six', Art: 'Sketch Together', Nature: 'Green Mornings', Food: 'Shared Plates' }
 const EMPTY = { bio: '', color: '', joined: [], posts: [], mem: [], found: false }
 
@@ -194,12 +193,12 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
             <>
               {p.requests.map((r) => (r.status === 'pending' ? (
                 <span className="row" key={r.id}>
-                  <small>{r.name} wants to join</small>
+                  <small>{r.name} wants to join{r.common.length > 0 && ` · also likes ${r.common.join(', ')}`}{r.been > 0 && ` · attended ${r.been} ${r.been === 1 ? 'outing' : 'outings'}`}</small>
                   <button className="go" onClick={() => act(`/joins/${r.id}/approve`, `${r.name} approved`)}>Approve</button>
                   <button data-confirm={`Decline ${r.name}’s request?`} onClick={() => act(`/joins/${r.id}/decline`, `${r.name} declined`)}>Decline</button>
                 </span>
               ) : <small key={r.id}>{r.name} is going</small>))}
-              <button onClick={() => act(`/plans/${p.id}/repeat`, 'Added for next week')}>Repeat next week</button>
+              {!extras[p.id]?.weekly && <button onClick={() => act(`/plans/${p.id}/repeat`, 'Added for next week')}>Repeat next week</button>}
             </>
           ) : (
             <>
@@ -221,7 +220,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   }
 
   const shown = server.plans.filter((p) => {
-    const ahead = new Date(p.when) - Date.now()
+    const ahead = at(p.when) - Date.now()
     const info = extras[p.id]
     return (filter === 'All' || p.t === filter)
       && (p.own || p.status || !(ahead <= 0))
@@ -237,17 +236,26 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   // Recommendations: shared interests first, then areas you already go to, then timing.
   const myAreas = server.plans.filter((p) => p.own || p.status).map((p) => p.area)
   const picks = server.plans
-    .filter((p) => !p.own && !p.status && new Date(p.when) > Date.now())
+    .filter((p) => !p.own && !p.status && at(p.when) > Date.now())
     .map((p) => {
       const why = []
       if (tags.includes(p.t)) why.push(`you like ${p.t}`)
       if (data.joined.includes(p.t) || data.joined.includes(CIRCLES[p.t])) why.push('it’s from your community')
+      if (server.plans.some((x) => x.status === 'attended' && x.t === p.t)) why.push(`you’ve been to ${p.t} outings`)
       if (p.area && myAreas.includes(p.area)) why.push(`you go to ${p.area}`)
-      return { p, why, score: why.length * 2 + (new Date(p.when) - Date.now() < 7 * 86400000 ? 1 : 0) }
+      return { p, why, score: why.length * 2 + (at(p.when) - Date.now() < 7 * 86400000 ? 1 : 0) }
     })
     .filter((x) => x.why.length)
     .sort((x, y) => y.score - x.score)
     .slice(0, 3)
+
+  const pinFor = (name) => (COORDS[name] ? { lat: COORDS[name][0], lng: COORDS[name][1] } : null)
+  const hostAt = (area, where) => { setVenue({ area, where }); setPin(pinFor(where)); setTab('host'); window.scrollTo(0, 0) }
+  const suits = (ideas) => tags.filter((t) => ideas.toLowerCase().includes(t.toLowerCase()))
+  const words = spot.trim().toLowerCase()
+  const venues = Object.entries(PLACES).flatMap(([area, list]) => list
+    .filter(([name, ideas]) => COORDS[name] && `${area} ${name} ${ideas}`.toLowerCase().includes(words))
+    .map(([name]) => ({ area, name, point: COORDS[name] })))
 
   const chips = (
     <>
@@ -280,15 +288,17 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
           {picks.map(({ p, why }) => <div key={p.id}><small>Because {why.join(' and ')}</small>{planCard(p)}</div>)}
           <h2>Places to explore</h2>
           <input value={spot} onChange={(e) => setSpot(e.target.value)} placeholder="Search places or activities" aria-label="Search places" />
-          {Object.entries(PLACES).map(([area, all]) => [area, all.filter((x) => `${area} ${x.join(' ')}`.toLowerCase().includes(spot.trim().toLowerCase()))]).filter(([, list]) => list.length).map(([area, list]) => (
+          <PlanMap plans={[]} venues={venues} onVenue={hostAt} />
+          {Object.entries(PLACES).map(([area, all]) => [area, all.filter((x) => `${area} ${x.join(' ')}`.toLowerCase().includes(spot.trim().toLowerCase()))]).filter(([, list]) => list.length).sort(([, a], [, b]) => b.filter((x) => suits(x[1]).length).length - a.filter((x) => suits(x[1]).length).length).map(([area, list]) => (
             <details className="card" key={area}>
               <summary>{area}</summary>
               {list.map(([name, ideas]) => (
                 <div className="row" key={name}>
                   <span><b>{name}</b><br /><small>{ideas}</small><br />
+                    {suits(ideas).length > 0 && <><small><b>Suggested because you like {suits(ideas).join(' and ')}</b></small><br /></>}
                     <small><a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(`${name}, Bengaluru`)}`} target="_blank" rel="noreferrer">View on map</a>
-                      {' · '}{server.plans.filter((p) => p.where === name && new Date(p.when) > Date.now()).length} upcoming plans of yours here</small></span>
-                  <button onClick={() => { setVenue({ area, where: name }); setTab('host'); window.scrollTo(0, 0) }}>Host here</button>
+                      {' · '}{server.plans.filter((p) => p.where === name && at(p.when) > Date.now()).length} upcoming plans of yours here</small></span>
+                  <button onClick={() => { hostAt(area, name) }}>Host here</button>
                 </div>
               ))}
             </details>
@@ -332,9 +342,9 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
           <form onSubmit={host}>
             <input name="title" placeholder="Title" aria-label="Title" required />
             <select name="t" aria-label="Interest">{interests.map((t) => <option key={t}>{t}</option>)}</select>
-            <input name="when" type="datetime-local" aria-label="Day and time" required />
+            <label>Day and time (India time)<input name="when" type="datetime-local" required /></label>
             <select name="area" aria-label="Area" value={venue.area} onChange={(e) => setVenue({ area: e.target.value, where: '' })}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select>
-            <input name="where" value={venue.where} onChange={(e) => setVenue({ ...venue, where: e.target.value })} list="venues" placeholder="Public meeting place" aria-label="Meeting place" required />
+            <input name="where" value={venue.where} onChange={(e) => { setVenue({ ...venue, where: e.target.value }); if (pinFor(e.target.value)) setPin(pinFor(e.target.value)) }} list="venues" placeholder="Public meeting place" aria-label="Meeting place" required />
             <datalist id="venues">{(PLACES[venue.area] || []).map(([name]) => <option key={name} value={name} />)}</datalist>
             <p>No home addresses. Optional: tap the map to mark the exact spot. Only you and approved people see it.</p>
             <MapPicker pin={pin} onPick={setPin} />

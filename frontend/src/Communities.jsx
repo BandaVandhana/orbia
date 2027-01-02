@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { call } from './social.js'
 import { AREAS } from './PlanMap.jsx'
+import { showWhen } from './time.js'
 import { Empty, Loading } from './States.jsx'
 
 export default function Communities({ csrf }) {
@@ -60,7 +61,7 @@ export default function Communities({ csrf }) {
             <h3>{c.name}</h3><p>{c.about}</p>
             <small>{c.count} {c.count === 1 ? 'member' : 'members'}{c.joined ? ' · Joined ✓' : ''}{c.upcoming > 0 && ` · ${c.upcoming} upcoming`}</small>
             {c.match.length > 0 && <p><small>Matches your interest in {c.match.join(', ')}</small></p>}
-            {c.next && <p><small>Next outing: {c.next.title}, {new Date(c.next.when).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</small></p>}
+            {c.next && <p><small>Next outing: {c.next.title}, {showWhen(c.next.when)}</small></p>}
             <div className="row"><button onClick={() => { setPage(null); setOpenId(c.id); window.scrollTo(0, 0) }}>Open</button></div>
           </div>
         ))}
@@ -111,7 +112,7 @@ export default function Communities({ csrf }) {
       {page.outings.map((o) => (
         <div className="card" key={o.id}>
           <h3>{o.title}</h3>
-          <p>{new Date(o.when).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} · {o.area}</p>
+          <p>{showWhen(o.when)} · {o.area}</p>
           {o.own ? <small>You’re hosting. Manage it in Plans.</small>
             : o.status ? <small>{o.status === 'pending' ? 'Waiting for the host' : 'You’re in. Details are in Plans.'}</small>
               : <button className="go" onClick={async () => { if (await run(`/plans/${o.id}/join`, {})) run(`/communities/${openId}`) }}>Request to join</button>}
