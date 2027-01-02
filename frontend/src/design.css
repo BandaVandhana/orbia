@@ -51,3 +51,10 @@ dialog.settings-menu .row.between { justify-content: space-between; }
 dialog.viewer { border: 0; border-radius: var(--radius); background: var(--card); color: var(--ink); padding: var(--space-3); max-width: min(720px, calc(100% - 24px)); }
 dialog.viewer::backdrop { background: #000c; }
 dialog.viewer img { display: block; max-width: 100%; max-height: 65vh; margin: auto; }
+.error { color: #9e2b2b; }
+:root[data-theme='dark'] .error { color: #ff9c9c; }
+.toast { z-index: 25; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; text-align: center; }
+@media (max-width: 600px) {
+  nav { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; padding: 6px 2px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  nav button { min-width: 0; min-height: 44px; padding: 4px 0; font-size: .65rem; letter-spacing: -.01em; border-radius: 10px; }
+}

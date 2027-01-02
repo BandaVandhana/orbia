@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { call } from './social.js'
+import { Empty, Loading } from './States.jsx'
 
 export default function Connections({ csrf, onVisit }) {
   const [info, setInfo] = useState(null)
@@ -57,12 +58,12 @@ export default function Connections({ csrf, onVisit }) {
     )
   }
 
-  if (!info) return <p>{status || 'Loading…'}</p>
+  if (!info) return status ? <p className="error" role="alert">{status}</p> : <Loading />
 
   const card = (p) => (
     <div className="card" key={p.id}>
       <div className={`who-line theme-${previews[p.id]?.theme || 'sage'}`}>
-        {previews[p.id]?.avatar && <img className="avatar small" src={`/api/people/${p.id}/avatar`} alt="" />}
+        {previews[p.id]?.avatar && <img loading="lazy" className="avatar small" src={`/api/people/${p.id}/avatar`} alt="" />}
         <b>{p.name}</b>
       </div>
       {previews[p.id]?.bio && <p>{previews[p.id].bio}</p>}
@@ -97,6 +98,7 @@ export default function Connections({ csrf, onVisit }) {
       {section('Your connections', by('connected'))}
       {section('Discover', [...by('none'), ...by('sent')])}
       {!info.people.length && <p>Nobody to show yet. People appear when they turn on “Discoverable”.</p>}
+      {q && info.people.length > 0 && !info.people.some((p) => [p.name, ...p.common, ...p.circles].join(' ').toLowerCase().includes(q)) && <Empty action="Clear search" onAction={() => setQuery('')}>No one matches that search.</Empty>}
       {info.blocked.length > 0 && <h2>Blocked</h2>}
       {info.blocked.map((b) => (
         <div className="row" key={b.id}>{b.name}<button onClick={async () => { await call(`/unblock/${b.id}`, {}, csrf); run('/connections') }}>Unblock</button></div>

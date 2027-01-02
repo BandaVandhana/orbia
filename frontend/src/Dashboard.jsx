@@ -34,8 +34,11 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       setToast('Done')
     } catch (e) { setToast(e.message) }
   }
+  const [publishing, setPublishing] = useState(false)
   async function host(event) {
     event.preventDefault()
+    if (publishing) return
+    setPublishing(true)
     const fields = Object.fromEntries(new FormData(event.currentTarget))
     try {
       const result = await call('/plans', fields, session.csrf)
@@ -44,7 +47,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       await api('/plans'); await loadExtras()
       setPin(null); setVenue({ area: 'Central Bengaluru', where: '' })
       setToast('Plan published'); setFilter('All'); setTab('plans')
-    } catch (e) { setToast(e.message) }
+    } catch (e) { setToast(e.message) } finally { setPublishing(false) }
   }
   const [notices, setNotices] = useState([])
 
@@ -101,7 +104,8 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       setProblem('')
       return true
     } catch (e) {
-      setProblem(e.message)
+      if (body === undefined) setProblem(e.message)
+      else setToast(e.message)
       return false
     }
   }
@@ -116,7 +120,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
   useEffect(() => {
     if (!toast) return undefined
-    const timer = setTimeout(() => setToast(''), 1800)
+    const timer = setTimeout(() => setToast(''), Math.max(2500, toast.length * 70))
     return () => clearTimeout(timer)
   }, [toast])
 
@@ -191,7 +195,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
                 <span className="row" key={r.id}>
                   <small>{r.name} wants to join</small>
                   <button className="go" onClick={() => act(`/joins/${r.id}/approve`, `${r.name} approved`)}>Approve</button>
-                  <button onClick={() => act(`/joins/${r.id}/decline`, `${r.name} declined`)}>Decline</button>
+                  <button data-confirm={`Decline ${r.name}’s request?`} onClick={() => act(`/joins/${r.id}/decline`, `${r.name} declined`)}>Decline</button>
                 </span>
               ) : <small key={r.id}>{r.name} is going</small>))}
               <button onClick={() => act(`/plans/${p.id}/repeat`, 'Added for next week')}>Repeat next week</button>
@@ -247,7 +251,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
   const chips = (
     <>
       <div className="row">
-        {interests.map((t) => <button key={t} className={tags.includes(t) ? 'chip selected' : 'chip'} onClick={() => onTags(flip(tags, t))}>{t}</button>)}
+        {interests.map((t) => <button key={t} className={tags.includes(t) ? 'chip selected' : 'chip'} aria-pressed={tags.includes(t)} onClick={() => onTags(flip(tags, t))}>{t}</button>)}
       </div>
       <form className="row" onSubmit={submit(({ own }) => { const t = own.trim(); if (!t) return false; if (!interests.some((x) => x.toLowerCase() === t.toLowerCase())) onTags([...tags, t]); return true })}>
         <input name="own" maxLength={30} placeholder="Type your own interest" aria-label="Your own interest" />
@@ -266,7 +270,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
 
   return (
     <main>
-      {(error || problem) && <p className="error">{error || problem}</p>}
+      {(error || problem) && <p className="error" role="alert">{error || problem}</p>}
 
       {tab === 'home' && (
         <>
@@ -288,6 +292,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
               ))}
             </details>
           ))}
+          {spot.trim() && !Object.entries(PLACES).some(([a, all]) => all.some((x) => `${a} ${x.join(' ')}`.toLowerCase().includes(spot.trim().toLowerCase()))) && <Empty action="Clear search" onAction={() => setSpot('')}>No places match “{spot.trim()}”.</Empty>}
           <h2>Communities for you</h2>
           {interests.filter(likes).map((t) => {
             const name = CIRCLES[t] || `${t} Circle`
@@ -305,7 +310,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'plans' && (
         <>
           <h1>Plans</h1>
-          <div className="row">{['All', ...interests].map((t) => <button key={t} className={filter === t ? 'chip selected' : 'chip'} onClick={() => setFilter(t)}>{t}</button>)}</div>
+          <div className="row">{['All', ...interests].map((t) => <button key={t} className={filter === t ? 'chip selected' : 'chip'} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}</div>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search plans" aria-label="Search plans" />
           <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">{['All areas', ...AREAS].map((a) => <option key={a}>{a}</option>)}</select>
           <div className="row"><button className={soon ? 'chip selected' : 'chip'} aria-pressed={soon} onClick={() => setSoon(!soon)}>Next 7 days</button>
@@ -328,9 +333,9 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
             <select name="t" aria-label="Interest">{interests.map((t) => <option key={t}>{t}</option>)}</select>
             <input name="when" type="datetime-local" aria-label="Day and time" required />
             <select name="area" aria-label="Area" value={venue.area} onChange={(e) => setVenue({ area: e.target.value, where: '' })}>{AREAS.map((a) => <option key={a}>{a}</option>)}</select>
-            <input name="where" value={venue.where} onChange={(e) => setVenue({ ...venue, where: e.target.value })} list="venues" placeholder="Public meeting place (no home addresses)" aria-label="Meeting place" required />
+            <input name="where" value={venue.where} onChange={(e) => setVenue({ ...venue, where: e.target.value })} list="venues" placeholder="Public meeting place" aria-label="Meeting place" required />
             <datalist id="venues">{(PLACES[venue.area] || []).map(([name]) => <option key={name} value={name} />)}</datalist>
-            <p>Optional: tap the map to mark the exact spot. Only you and approved people see it.</p>
+            <p>No home addresses. Optional: tap the map to mark the exact spot. Only you and approved people see it.</p>
             <MapPicker pin={pin} onPick={setPin} />
             {pin && <button type="button" onClick={() => setPin(null)}>Remove pin</button>}
             <input type="hidden" name="lat" value={pin?.lat || ''} />
@@ -340,7 +345,7 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
             <input name="access" maxLength={200} placeholder="Accessibility or what to bring" aria-label="Accessibility" />
             <label className="row"><input type="checkbox" name="weekly" style={{ width: 'auto' }} /> Repeat every week</label>
             <select name="size" aria-label="Group size" defaultValue="6"><option>4</option><option>6</option><option>10</option></select>
-            <button className="go">Publish plan</button>
+            <button className="go" disabled={publishing}>{publishing ? 'Publishing…' : 'Publish plan'}</button>
           </form>
         </>
       )}

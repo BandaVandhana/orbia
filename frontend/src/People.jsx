@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { call } from './social.js'
+import { Empty, Loading } from './States.jsx'
 import Connections from './Connections.jsx'
 
 export default function People({ csrf, openId, onOpen }) {
@@ -22,7 +23,7 @@ export default function People({ csrf, openId, onOpen }) {
 
   if (!openId) return <Connections csrf={csrf} onVisit={onOpen} />
 
-  if (!corner) return <p>{message || 'Loading…'}</p>
+  if (!corner) return message ? <Empty action="All people" onAction={() => onOpen(null)}>{message}</Empty> : <Loading />
   return (
     <div className={`layout-${corner.layout}`}>
       <button onClick={() => onOpen(null)}>← All people</button>
@@ -38,7 +39,7 @@ export default function People({ csrf, openId, onOpen }) {
       {!corner.own && corner.memories.map((m) => (
         <div className="card" key={`m${m.id}`}>
           <h3>{m.title}</h3>
-          <div className="row">{m.photos.map((id) => <img className="photo" key={id} src={`/api/people/${corner.id}/photos/${id}`} alt={`From ${m.title}`} />)}</div>
+          <div className="row">{m.photos.map((id) => <img loading="lazy" className="photo" key={id} src={`/api/people/${corner.id}/photos/${id}`} alt={`From ${m.title}`} />)}</div>
           <p>{m.note}</p>
         </div>
       ))}

@@ -1,18 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { toggleInterest } from './interests.js'
 import { Loading } from './States.jsx'
+import { call } from './social.js'
 
 const PRESETS = ['Photography', 'Books', 'Board games', 'Art', 'Nature', 'Food']
-
-async function api(path, options = {}) {
-  const response = await fetch(`/api${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-  })
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error || 'Something went wrong.')
-  return data
-}
 
 const Welcome = lazy(() => import('./Welcome.jsx'))
 const Landing = lazy(() => import('./Landing.jsx'))
@@ -35,7 +26,7 @@ function App() {
   const floating = <div className="theme-float">{themeButton}</div>
 
   useEffect(() => {
-    api('/me').then((data) => {
+    call('/me').then((data) => {
       setSession(data)
       setSelected(data.interests || [])
       setScreen(data.user ? 'home' : 'story')
@@ -45,31 +36,31 @@ function App() {
     })
   }, [])
 
+  const [busy, setBusy] = useState(false)
+  const show = (name) => { setError(''); setScreen(name) }
+
   async function submitAuth(type, event) {
     event.preventDefault()
     setError('')
     const form = new FormData(event.currentTarget)
     const body = Object.fromEntries(form)
+    setBusy(true)
     try {
-      const data = await api(`/${type}`, {
-        method: 'POST',
-        body: JSON.stringify({ ...body, csrf: session.csrf }),
-      })
+      const data = await call(`/${type}`, body, session.csrf)
       setSession(data)
       setSelected(data.interests || [])
       setScreen(type === 'signup' ? 'interests' : 'home')
     } catch (e) {
       setError(e.message)
+    } finally {
+      setBusy(false)
     }
   }
 
   async function saveInterests() {
     setError('')
     try {
-      const data = await api('/interests', {
-        method: 'POST',
-        body: JSON.stringify({ names: selected, csrf: session.csrf }),
-      })
+      const data = await call('/interests', { names: selected }, session.csrf)
       setSelected(data.names)
       setScreen('welcome')
     } catch (e) {
@@ -80,7 +71,7 @@ function App() {
   async function updateInterests(names) {
     setError('')
     try {
-      const data = await api('/interests', { method: 'POST', body: JSON.stringify({ names, csrf: session.csrf }) })
+      const data = await call('/interests', { names }, session.csrf)
       setSelected(data.names)
     } catch (e) {
       setError(e.message)
@@ -88,7 +79,8 @@ function App() {
   }
 
   async function logout() {
-    const data = await api('/logout', { method: 'POST', body: JSON.stringify({ csrf: session.csrf }) })
+    let data
+    try { data = await call('/logout', {}, session.csrf) } catch (e) { setError(e.message); return }
     setSession(data)
     setSelected([])
     setStart('home')
@@ -101,7 +93,7 @@ function App() {
   }
 
   if (screen === 'story') {
-    return <>{floating}<Suspense fallback={<Loading />}><Landing error={error} onSignup={() => setScreen('signup')} onLogin={() => setScreen('login')} /></Suspense></>
+    return <>{floating}<Suspense fallback={<Loading />}><Landing error={error} onSignup={() => show('signup')} onLogin={() => show('login')} /></Suspense></>
   }
 
   if (screen === 'signup' || screen === 'login') {
@@ -109,7 +101,7 @@ function App() {
     return (
       <main className="auth">
         {floating}
-        <button className="text" onClick={() => setScreen('story')}>← Back</button>
+        <button className="text" onClick={() => show('story')}>← Back</button>
         <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
         {signup && <p>Join ORBIA and find people around what you love.</p>}
         <form onSubmit={(event) => submitAuth(screen, event)}>
@@ -123,12 +115,12 @@ function App() {
           )}
           <label>Password<input name="password" type="password" required {...(signup && { minLength: 8, maxLength: 64, pattern: '(?=.*[A-Za-z])(?=.*[0-9]).{8,64}', title: 'At least 8 characters with a letter and a number' })} />
             {signup && <small>At least 8 characters, with a letter and a number. Symbols are fine.</small>}</label>
-          <button type="submit">{signup ? 'Create account' : 'Log in'}</button>
+          <button type="submit" className="go" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}</button>
         </form>
-        <button className="text" onClick={() => setScreen(signup ? 'login' : 'signup')}>
+        <button className="text" onClick={() => show(signup ? 'login' : 'signup')}>
           {signup ? 'I already have an account' : 'Create an account'}
         </button>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
       </main>
     )
   }
@@ -143,6 +135,7 @@ function App() {
           {[...new Set([...PRESETS, ...selected])].map((interest) => (
             <button
               key={interest}
+              aria-pressed={selected.includes(interest)}
               className={selected.includes(interest) ? 'chip selected' : 'chip'}
               onClick={() => setSelected((current) => toggleInterest(current, interest))}
             >
@@ -160,7 +153,7 @@ function App() {
           <button>Add interest</button>
         </form>
         <div className="actions"><button className="go" onClick={saveInterests}>Continue</button></div>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
       </main>
     )
   }

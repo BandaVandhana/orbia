@@ -97,8 +97,8 @@ export default function Corner({ session, data, style, chips, save, restyle, pic
           <div className="row">
             {(m.photos || []).map((id) => (
               <span key={id}>
-                <img className="photo" src={`/api/photos/${id}`} alt={`From ${m.title}`} />
-                <button type="button" className="text" onClick={() => save('delete-photo', { id })} data-confirm="Remove this?">Remove</button>
+                <img loading="lazy" className="photo" src={`/api/photos/${id}`} alt={`From ${m.title}`} />
+                <button type="button" className="text" onClick={() => save('delete-photo', { id })} data-confirm="Remove this photo? It can’t be undone.">Remove</button>
               </span>
             ))}
           </div>

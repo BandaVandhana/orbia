@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { call } from './social.js'
 import { AREAS } from './PlanMap.jsx'
+import { Empty, Loading } from './States.jsx'
 
 export default function Communities({ csrf }) {
-  const [list, setList] = useState([])
+  const [list, setList] = useState(null)
   const [openId, setOpenId] = useState(null)
   const [page, setPage] = useState(null)
   const [status, setStatus] = useState('')
@@ -50,7 +51,9 @@ export default function Communities({ csrf }) {
           </form>
         </details>
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search communities" aria-label="Search communities" />
-        {list.filter((c) => `${c.name} ${c.about}`.toLowerCase().includes(query.trim().toLowerCase())).map((c) => (
+        {!list && !status && <Loading label="Loading communities" />}
+        {list && !list.some((c) => `${c.name} ${c.about}`.toLowerCase().includes(query.trim().toLowerCase())) && <Empty>No communities match. Start one above.</Empty>}
+        {(list || []).filter((c) => `${c.name} ${c.about}`.toLowerCase().includes(query.trim().toLowerCase())).map((c) => (
           <div className="card" key={c.id}>
             <h3>{c.name}</h3><p>{c.about}</p>
             <small>{c.count} {c.count === 1 ? 'member' : 'members'}{c.joined ? ' · Joined ✓' : ''}{c.upcoming > 0 && ` · ${c.upcoming} upcoming`}</small>
@@ -62,7 +65,7 @@ export default function Communities({ csrf }) {
     )
   }
 
-  if (!page) return <p>{status || 'Loading…'}</p>
+  if (!page) return status ? <Empty action="All communities" onAction={() => setOpenId(null)}>{status}</Empty> : <Loading />
 
   async function host(f) {
     const before = await run('/plans', f)
@@ -84,7 +87,7 @@ export default function Communities({ csrf }) {
       <div className="cover"><h1>{page.name}</h1><p>{page.about}</p><small>Rules: {page.rules}</small></div>
       {status && <p className="error">{status}</p>}
       <div className="row">
-        {page.member && <button onClick={() => act('leave')}>Leave</button>}
+        {page.member && <button data-confirm="Leave this community?" onClick={() => act('leave')}>Leave</button>}
         {!page.member && !page.banned && <button className="go" onClick={() => act('join')}>Join</button>}
         {page.banned && <small>A moderator removed you from this community.</small>}
         <small>{page.count} members</small>

@@ -5,7 +5,7 @@ function ask(message, label) {
     const dialog = document.createElement('dialog')
     dialog.className = 'confirm'
     dialog.setAttribute('aria-labelledby', 'confirm-text')
-    dialog.innerHTML = '<p id="confirm-text"></p><form method="dialog" class="row"><button value="no" autofocus>Keep it</button><button value="yes" class="go"></button></form>'
+    dialog.innerHTML = '<p id="confirm-text"></p><form method="dialog" class="row"><button value="no" autofocus>Cancel</button><button value="yes" class="go"></button></form>'
     dialog.querySelector('p').textContent = message
     dialog.querySelector('.go').textContent = label
     dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'yes') })
