@@ -3,7 +3,7 @@ import { toggleInterest } from './interests.js'
 import { Loading } from './States.jsx'
 import { call } from './social.js'
 
-const PRESETS = ['Photography', 'Books', 'Board games', 'Art', 'Nature', 'Food']
+const PRESETS = ['Photography', 'Books', 'Board games', 'Art', 'Nature', 'Food', 'Music', 'Fitness', 'Volunteering', 'Learning']
 
 const Welcome = lazy(() => import('./Welcome.jsx'))
 const Landing = lazy(() => import('./Landing.jsx'))
@@ -99,7 +99,7 @@ function App() {
   if (screen === 'signup' || screen === 'login') {
     const signup = screen === 'signup'
     return (
-      <main className="auth">
+      <main className="auth onboard">
         {floating}
         <button className="text" onClick={() => show('story')}>← Back</button>
         <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
@@ -110,7 +110,7 @@ function App() {
           {signup && (
             <>
               <label>Name<input name="name" required /></label>
-              <label>Date of birth<input name="dob" type="date" required /></label>
+              <label>Date of birth<input name="dob" type="date" required /><small>ORBIA is for people 18 and over.</small></label>
             </>
           )}
           <label>Password<input name="password" type="password" required {...(signup && { minLength: 8, maxLength: 64, pattern: '(?=.*[A-Za-z])(?=.*[0-9]).{8,64}', title: 'At least 8 characters with a letter and a number' })} />
@@ -127,10 +127,11 @@ function App() {
 
   if (screen === 'interests') {
     return (
-      <main>
+      <main className="onboard">
         {floating}
+        <p className="step">Step 1 of 4</p>
         <h1>What do you love?</h1>
-        <p>Choose interests to shape your first discoveries.</p>
+        <p>Pick a few. We use them to suggest people, communities and outings. You can change them later.</p>
         <div className="chips">
           {[...new Set([...PRESETS, ...selected])].map((interest) => (
             <button
@@ -143,16 +144,16 @@ function App() {
             </button>
           ))}
         </div>
-        <form onSubmit={(event) => {
+        <form className="add-own" onSubmit={(event) => {
           event.preventDefault()
           const value = event.currentTarget.own.value.trim()
           if (value && !selected.some((item) => item.toLowerCase() === value.toLowerCase())) setSelected([...selected, value])
           event.currentTarget.reset()
         }}>
           <input name="own" maxLength={30} placeholder="Type your own, e.g. Pottery" aria-label="Your own interest" />
-          <button>Add interest</button>
+          <button>Add</button>
         </form>
-        <div className="actions"><button className="go" onClick={saveInterests}>Continue</button></div>
+        <div className="actions"><button className="go" onClick={saveInterests}>{selected.length ? `Continue with ${selected.length}` : 'Skip for now'}</button></div>
         {error && <p className="error" role="alert">{error}</p>}
       </main>
     )

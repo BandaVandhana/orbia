@@ -60,3 +60,26 @@ dialog.viewer img { display: block; max-width: 100%; max-height: 65vh; margin: a
 }
 .theme-sage { --acc: #4a7262; --tint: #ddd6e4; }
 :root[data-theme='dark'] .theme-sage { --acc: #a3c9b5; --tint: #332f42; }
+/* Onboarding: one column with room to breathe */
+.onboard { max-width: 460px; padding-top: 72px; padding-bottom: 48px; }
+.onboard h1 { margin: 8px 0 12px; }
+.onboard h2 { font-size: 1.05rem; margin: 28px 0 10px; }
+.onboard p { line-height: 1.55; margin: 0 0 20px; }
+.onboard form { gap: 22px; margin: 24px 0; }
+.onboard label { gap: 8px; }
+.onboard small { font-weight: 400; line-height: 1.4; }
+.onboard .step { font-size: .85rem; margin: 0; }
+.onboard .chips { display: flex; flex-wrap: wrap; gap: 12px; }
+.onboard form.add-own { grid-template-columns: 1fr auto; gap: 10px; }
+.onboard .go { width: 100%; margin-top: 20px; }
+.onboard ul.card { list-style: none; padding: 18px; display: grid; gap: 14px; line-height: 1.5; }
+.onboard label.row { display: flex; flex-wrap: nowrap; gap: 12px; padding: 16px; margin: 20px 0 8px; }
+.onboard label.row input { flex: none; width: 20px !important; height: 20px; }
+.onboard .suggest { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 0 0 12px; }
+.onboard button.choice { display: grid; gap: 4px; width: 100%; text-align: left; border-radius: 18px; padding: 18px; margin: 0 0 12px; }
+.onboard .between { margin-top: 24px; }
+.scroller { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
+.scroller > * { flex: none; }
+details.filters { margin: 10px 0; }
+details.filters select { margin-top: 8px; }
+.onboard .suggest button { flex: none; white-space: nowrap; }

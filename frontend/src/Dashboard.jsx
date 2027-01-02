@@ -321,14 +321,17 @@ export default function Dashboard({ session, tags, onTags, onLogout, themeButton
       {tab === 'plans' && (
         <>
           <h1>Plans</h1>
-          <div className="row">{['All', ...interests].map((t) => <button key={t} className={filter === t ? 'chip selected' : 'chip'} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}</div>
+          <div className="row scroller">{['All', ...interests].map((t) => <button key={t} className={filter === t ? 'chip selected' : 'chip'} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}</div>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search plans" aria-label="Search plans" />
+          <details className="filters">
+          <summary>Filters{[area !== 'All areas', soon, open, free].some(Boolean) && ' · on'}</summary>
           <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">{['All areas', ...AREAS].map((a) => <option key={a}>{a}</option>)}</select>
           <div className="row"><button className={soon ? 'chip selected' : 'chip'} aria-pressed={soon} onClick={() => setSoon(!soon)}>Next 7 days</button>
             <button className={open ? 'chip selected' : 'chip'} aria-pressed={open} onClick={() => setOpen(!open)}>Has spots</button>
             <button className={free ? 'chip selected' : 'chip'} aria-pressed={free} onClick={() => setFree(!free)}>Free</button>
             {area !== 'All areas' && <button className="chip" onClick={() => setArea('All areas')}>Show all areas</button>}
           </div>
+          </details>
           <PlanMap plans={shown} onPick={setArea} />
           {shown.map(planCard)}
           {!loaded && <Loading label="Loading plans" />}
